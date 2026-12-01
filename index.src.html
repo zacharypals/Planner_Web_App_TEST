@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.105.7 -->
+<!-- LP Planner v5.106.0 -->
+<!-- v5.106.0 — Daily check-in: from 8 PM, today's check-in has a "Log bedtime" button that saves tonight's bedtime into tomorrow's entry (shown until 4 AM if the page is still on that evening). Trends > Recent entries ignores future days. -->
 <!-- v5.105.7 — Habits > Metrics: the Cal / Pts chart no longer trims days. The outlier filter and tight axis are gone; every day (including 0) is plotted and the axis fits them all plus the target. Only negatives or values over 5x the median of the non-zero days in the range are hidden, and they are listed under the chart. The Cal / Pts chart is also taller. -->
 <!-- v5.105.6 — Habit tab opens on the Week view by default (was Month), so the habit checklist is closer on a phone; the view you pick is still remembered for the browser session. -->
 <!-- v5.105.5 — Reading-linked milestones: the ring round the checkbox and the Gantt bar now show progress through THIS milestone's stretch of the book (from the previous milestone's target page to its own), not the whole book. The 120/200 text is unchanged. -->
@@ -16561,7 +16562,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.105.7</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.106.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -17988,6 +17989,16 @@ function CiTimeField({ id, label, value, onChange, fallback, triggerClass, trigg
   );
 }
 
+// v5.106.0 — The day whose "Log bedtime" button is showing right now: today from 8 PM, still yesterday until 4 AM
+// (a check-in left open past midnight). Any other time: none. The bedtime is stored on the FOLLOWING day's entry.
+const CI_BED_FROM_HOUR = 20, CI_BED_UNTIL_HOUR = 4;
+function ciEveningDay(now) {
+  const h = now.getHours();
+  if (h >= CI_BED_FROM_HOUR) return fmtLocal(now);
+  if (h < CI_BED_UNTIL_HOUR) return fmtLocal(addDays(now, -1));
+  return null;
+}
+
 function CiScale({ label, words, value, onPick }) {
   return (
     <div className="ci-card">
@@ -18286,14 +18297,22 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
   const [range, setRange] = useState(30);
   const all = checkins || {};
   const e = all[day] || {};
+  // v5.106.0 — re-render while the page stays open, so the bedtime button appears at 8 PM and the day rolls over.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const tick = () => setTick(n => n + 1);
+    const id = setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, []);
 
-  function patch(p) {
+  function patch(p, key = day) {
     setCheckins(c => {
-      const cur = (c || {})[day] || {};
+      const cur = (c || {})[key] || {};
       const next = { ...cur, ...p, savedAt: Date.now() };
       if (!ciHasData(cur) && p.done === undefined) next.done = false;   // v5.87.0 — a brand-new entry is in progress until Done is tapped
       const out = { ...(c || {}) };
-      if (ciHasData(next)) out[day] = next; else delete out[day];
+      if (ciHasData(next)) out[key] = next; else delete out[key];
       return out;
     });
   }
@@ -18321,7 +18340,7 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
       days.forEach(dk => { const n = ciTagCount(all[dk], d.id); if (n > 0) vals[dk] = n; });
       return { id: d.id, name: d.name, kind: d.kind, vals };
     });
-    const recent = Object.keys(all).filter(dk => ciHasData(all[dk])).sort().reverse().slice(0, 5);
+    const recent = Object.keys(all).filter(dk => dk <= todayKey && ciHasData(all[dk])).sort().reverse().slice(0, 5);
     return (
       <div className="main-content">
         <div className="ci-page"><div className="ci-inner wide">
@@ -18385,6 +18404,9 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
   const habitsDone = dailyHabits.filter(g => ((habitCompletions || {})[fmt(parseLocal(day))] || []).includes(g.id)).length;
   const worked = ciWorkedOut(fitnessLog, day);
   const sleepMins = ciSleepMins(e.bed, e.wake);
+  const showBed = day === ciEveningDay(new Date());
+  const bedKey = fmtLocal(addDays(parseLocal(day), 1));
+  const nextBed = (all[bedKey] || {}).bed || '';
   return (
     <div className="main-content">
       <div className="ci-page"><div className="ci-inner">
@@ -18438,6 +18460,15 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
           <span className={`ci-chip ${worked ? 'ok' : ''}`}>{worked ? 'Workout logged' : 'No workout logged'}</span>
           {dailyHabits.length > 0 && <span className="ci-chip habit">{habitsDone} of {dailyHabits.length} daily habits</span>}
         </div>
+        {showBed && (
+          <div className="ci-card">
+            <div className="ci-card-title">Heading to bed?</div>
+            <CiTimeField label="Bedtime tonight" value={nextBed} fallback={fitNowHM()} onChange={v => patch({ bed: v }, bedKey)}
+              triggerClass={nextBed ? 'ci-time' : 'ci-btn'}
+              triggerContent={nextBed ? undefined : 'Log bedtime'} />
+            <div className="ci-hint">{nextBed ? 'Saved to' : 'Saves to'} the {ciDayLabel(bedKey, true)} check-in.</div>
+          </div>
+        )}
         <div className="ci-foot">
           <span className="ci-saved" aria-live="polite">{!ciHasData(e) ? 'Nothing entered yet' : ciIsDone(e) ? '✓ Checked in' : '✓ Saved · tap Done when you\'re finished'}</span>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
