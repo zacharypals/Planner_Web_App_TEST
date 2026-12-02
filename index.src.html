@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.107.0 -->
+<!-- LP Planner v5.108.0 -->
+<!-- v5.108.0 — Weekly sidebar: the Us button also shows a two-people icon to the left of the hearts. -->
 <!-- v5.107.0 — Weekly sidebar: the Us button now takes half the row (equal to Weekly review) and shows two filled hearts instead of one outline heart, which looked like a "like" button. -->
 <!-- v5.106.0 — Daily check-in: from 8 PM, today's check-in has a "Log bedtime" button that saves tonight's bedtime into tomorrow's entry (shown until 4 AM if the page is still on that evening). Trends > Recent entries ignores future days. -->
 <!-- v5.105.7 — Habits > Metrics: the Cal / Pts chart no longer trims days. The outlier filter and tight axis are gone; every day (including 0) is plotted and the axis fits them all plus the target. Only negatives or values over 5x the median of the non-zero days in the range are hidden, and they are listed under the chart. The Cal / Pts chart is also taller. -->
@@ -8469,7 +8470,7 @@ function WeeklyPlanner({ extCals, weekData, setWeekData, pagesData, setPagesData
         </button>
         {onOpenUs && (
           <button className={`wr-us-btn ${usDue ? 'due' : ''}`} onClick={onOpenUs} title="Relationship check-ins — you and your partner">
-            <UsHeart size={22} />Us
+            <UsPair size={22} /><UsHeart size={22} />Us
             {usDot && <span className="us-dot" aria-label="Something is waiting in Us" />}
           </button>
         )}
@@ -16564,7 +16565,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.107.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.108.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -16972,6 +16973,14 @@ const US_DEFAULT_QS = [
   "What's something you're looking forward to?",
   "Is there anything weighing on you that you haven't said out loud yet?",
 ].map((text, k) => ({ id: 'q' + (k + 1), text }));
+
+// v5.108.0 — two people, shown just left of the hearts on the Weekly sidebar's Us button.
+function UsPair({ size = 16 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <circle cx="8.5" cy="7.5" r="3.6"/><path d="M1.5 20.5c0-3.7 3-6.2 7-6.2s7 2.5 7 6.2z"/>
+    <circle cx="17.2" cy="8.6" r="3"/><path d="M17.6 14.6c3.2.3 5.4 2.4 5.4 5.9h-4.6c0-2.3-.3-4.2-.8-5.9z"/>
+  </svg>;
+}
 
 // v5.107.0 — two filled hearts (a pair) instead of one outline heart, which looked like a social-media "like".
 function UsHeart({ size = 16 }) {
