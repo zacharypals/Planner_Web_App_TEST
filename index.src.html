@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.108.1 -->
+<!-- LP Planner v5.108.2 -->
+<!-- v5.108.2 — Weekly, light themes: today's column has a slightly richer tint and a soft gold border (List and Time blocks). -->
 <!-- v5.108.1 — Weekly, dark mode: today's column now has a 2px gold frame and a warmer tint (List and Time blocks), and keeps it on hover. -->
 <!-- v5.108.0 — Weekly sidebar: the Us button also shows a two-people icon to the left of the hearts. -->
 <!-- v5.107.0 — Weekly sidebar: the Us button now takes half the row (equal to Weekly review) and shows two filled hearts instead of one outline heart, which looked like a "like" button. -->
@@ -3353,6 +3354,18 @@
 
   /* nav bar + weekday headers follow the theme (var falls back to the saved banner color) */
   .cal-header-cell.today .day-date { color: var(--hdr-today, var(--gold)); }
+
+  /* v5.108.2 — Weekly, light themes: slightly richer today column with a soft gold border (List and Time blocks) */
+  :root:not([data-theme="dark"]) { --today-bg: #fdeecb; }
+  :root[data-lp-theme="b3"]:not([data-theme="dark"]), :root[data-lp-theme="c3"]:not([data-theme="dark"]) { --today-bg: #ffe9bb; }
+  :root:not([data-theme="dark"]) .cal-header-cell.today:not(.tb-hcell) { box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--gold) 60%, transparent), inset 1.5px 0 0 color-mix(in srgb, var(--gold) 60%, transparent), inset -1.5px 0 0 color-mix(in srgb, var(--gold) 60%, transparent); }
+  :root:not([data-theme="dark"]) .cal-day.today,
+  :root:not([data-theme="dark"]) .cal-day.today:hover { background: var(--today-bg); box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--gold) 60%, transparent), inset -1.5px 0 0 color-mix(in srgb, var(--gold) 60%, transparent), inset 0 -1.5px 0 color-mix(in srgb, var(--gold) 60%, transparent); }
+  :root:not([data-theme="dark"]) .tb-head-day.today { position: relative; }
+  :root:not([data-theme="dark"]) .tb-head-day.today::after { content: ''; position: absolute; inset: 0; border: solid color-mix(in srgb, var(--gold) 60%, transparent); border-width: 1.5px 1.5px 0; pointer-events: none; z-index: 11; }
+  :root:not([data-theme="dark"]) .tb-head-day.today .tb-pills { background: var(--today-bg); }
+  :root:not([data-theme="dark"]) .tb-col.today { background: var(--today-bg); }
+  :root:not([data-theme="dark"]) .tb-col.today::after { content: ''; position: absolute; inset: 0; border: solid color-mix(in srgb, var(--gold) 60%, transparent); border-width: 0 1.5px 1.5px; pointer-events: none; z-index: 19; }
 
   /* ── v5.45.0 T2 "Poster" Quote / Be-Word tiles (light mode, tinted per theme) ── */
   :root:not([data-theme="dark"]) .wk-quote { position: relative; overflow: hidden; background: var(--t2-q, linear-gradient(145deg,#463a82,#6a58b0)); border: none; border-radius: 18px; padding: 14px 14px 16px; text-align: center; box-shadow: 0 8px 18px var(--t2-qsh, rgba(40,25,80,.22)); color: var(--t2-qtx, #fff); }
@@ -16575,7 +16588,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.108.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.108.2</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
