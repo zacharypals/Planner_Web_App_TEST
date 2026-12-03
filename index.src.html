@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.108.0 -->
+<!-- LP Planner v5.108.1 -->
+<!-- v5.108.1 — Weekly, dark mode: today's column now has a 2px gold frame and a warmer tint (List and Time blocks), and keeps it on hover. -->
 <!-- v5.108.0 — Weekly sidebar: the Us button also shows a two-people icon to the left of the hearts. -->
 <!-- v5.107.0 — Weekly sidebar: the Us button now takes half the row (equal to Weekly review) and shows two filled hearts instead of one outline heart, which looked like a "like" button. -->
 <!-- v5.106.0 — Daily check-in: from 8 PM, today's check-in has a "Log bedtime" button that saves tonight's bedtime into tomorrow's entry (shown until 4 AM if the page is still on that evening). Trends > Recent entries ignores future days. -->
@@ -3134,6 +3135,15 @@
   [data-theme="dark"] .cal-day:hover,
   [data-theme="dark"] .monthly-cell:hover { background: #262138; }
   [data-theme="dark"] .monthly-cal-grid { background: #2a2832; border-color: #2a2832; }
+  /* v5.108.1 — Weekly, dark: gold frame + warmer wash so today's column stands out (List and Time blocks) */
+  [data-theme="dark"] .cal-header-cell.today:not(.tb-hcell) { box-shadow: inset 0 2px 0 var(--gold), inset 2px 0 0 var(--gold), inset -2px 0 0 var(--gold); }
+  [data-theme="dark"] .cal-day.today,
+  [data-theme="dark"] .cal-day.today:hover { background: #372a12; box-shadow: inset 2px 0 0 var(--gold), inset -2px 0 0 var(--gold), inset 0 -2px 0 var(--gold); }
+  [data-theme="dark"] .tb-head-day.today { position: relative; }
+  [data-theme="dark"] .tb-head-day.today::after { content: ''; position: absolute; inset: 0; border: solid var(--gold); border-width: 2px 2px 0; pointer-events: none; z-index: 11; }
+  [data-theme="dark"] .tb-head-day.today .tb-pills { background: #372a12; }
+  [data-theme="dark"] .tb-col.today { background: #372a12; }
+  [data-theme="dark"] .tb-col.today::after { content: ''; position: absolute; inset: 0; border: solid var(--gold); border-width: 0 2px 2px; pointer-events: none; z-index: 19; }
   [data-theme="dark"] ::placeholder { color: var(--ink-faint); }
   .theme-btn { min-width: 0; }
   @media (max-width: 767px) { .auth-btn.theme-btn { display: none; } }
@@ -16565,7 +16575,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.108.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.108.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
