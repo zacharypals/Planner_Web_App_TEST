@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.109.0 -->
+<!-- LP Planner v5.110.0 -->
+<!-- v5.110.0 — Check-in: any tag or counter can "Track time" (the last time that day, entered by hand). Trends shows it in the tapped-day readout and compares earlier vs later; Tag effects also gets "Sleep that night". -->
 <!-- v5.109.0 — Check-in Trends: time in bed the night before shows as bars behind the mood & energy lines (hours on the right). Tag rows are taller with bars lined up with the days; tap a day for its numbers; tap a tag's name to shade its days up the chart. -->
 <!-- v5.108.2 — Weekly, light themes: today's column has a slightly richer tint and a soft gold border (List and Time blocks). -->
 <!-- v5.108.1 — Weekly, dark mode: today's column now has a 2px gold frame and a warmer tint (List and Time blocks), and keeps it on hover. -->
@@ -3475,6 +3476,12 @@
   .ci-bar div { height:100%; background:var(--accent); border-radius:5px; }
   .ci-bar div.alt { background:var(--ci-energy); }
   .ci-cmp-val { font-size:13px; font-weight:700; color:var(--ink); text-align:right; }
+  .ci-cmp-row.wide { grid-template-columns:110px 1fr 54px; }
+  .ci-timerow { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:14px; font-weight:600; color:var(--ink); }
+  .ci-timerow > span { min-width:0; overflow-wrap:anywhere; }
+  .ci-timerow small { font-size:12px; font-weight:400; color:var(--ink-light); }
+  .ci-timerow .ci-time { width:auto; flex:0 0 auto; min-width:132px; }
+  .ci-timerow.split { border-top:1px solid var(--border); padding-top:10px; }
   .ci-recent { text-align:left; display:flex; flex-direction:column; gap:2px; min-height:44px; padding:8px 4px; border:none; border-top:1px solid var(--border); background:none; color:var(--ink); font-family:'DM Sans',sans-serif; cursor:pointer; }
   .ci-recent-top { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
   .ci-recent-top span { color:var(--ink-light); }
@@ -16594,7 +16601,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.109.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.110.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -18115,7 +18122,7 @@ function CiChart({ days, mood, energy, lanes, entries }) {
       `Energy ${en.energy > 0 ? en.energy : '–'}`,
       sleep[sel] != null ? `${ciSleepLabel(sleep[sel])} in bed (${ciFmt12(en.bed)} – ${ciFmt12(en.wake)})` : 'Sleep not logged',
       ...(en.sleepQ > 0 ? [`Sleep felt ${CI_SLEEP[en.sleepQ - 1].toLowerCase()}`] : []),
-      ...ln.filter(l => l.vals[dk]).map(l => l.kind === 'count' ? `${l.name} ${ciRound(l.vals[dk])}` : l.name),
+      ...ln.filter(l => l.vals[dk]).map(l => (l.kind === 'count' ? `${l.name} ${ciRound(l.vals[dk])}` : l.name) + ((l.times || {})[dk] ? ` (last ${ciFmt12(l.times[dk])})` : '')),
     ];
     readout = <><b>{ciDayLabel(dk, true)}</b><br />{parts.join(' · ')}</>;
   }
@@ -18178,7 +18185,22 @@ function CiChart({ days, mood, energy, lanes, entries }) {
   );
 }
 
-function CiCompare({ title, rows }) {   // rows: [{label, vals}] — bar per row, only shown when every row has enough days
+// v5.110.0 — optional time of day on a tag or counter: def.timed, and each day's entry stores `tgAt: { [id]: 'HH:MM' }`.
+function ciLateMins(t) {   // minutes for ordering a time of day; before 4 AM counts as late that same day
+  const [h, m] = (t || '').split(':').map(Number);
+  return isNaN(h) || isNaN(m) ? null : (h < CI_BED_UNTIL_HOUR ? h + 24 : h) * 60 + m;
+}
+function ciMedianTime(times) {   // middle logged time, to the nearest half hour; 2 PM when there are none
+  const a = times.map(ciLateMins).filter(v => v != null).sort((x, y) => x - y);
+  if (!a.length) return '14:00';
+  const v = (Math.round(a[Math.floor(a.length / 2)] / 30) * 30) % 1440;
+  return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+}
+// The night after a day is stored on the FOLLOWING day's entry.
+function ciNightAfter(all, dk) { const nx = all[fmtLocal(addDays(parseLocal(dk), 1))]; return nx ? ciSleepMins(nx.bed, nx.wake) : null; }
+const ciHours = mins => ciSleepLabel(Math.round(mins));
+
+function CiCompare({ title, rows, max = 5, format = a => a.toFixed(1), wide }) {   // rows: [{label, vals}] — bar per row, only shown when every row has enough days
   const ok = rows.every(r => r.vals.length >= CI_MIN_GROUP);
   return (
     <div className="ci-cmp">
@@ -18186,10 +18208,10 @@ function CiCompare({ title, rows }) {   // rows: [{label, vals}] — bar per row
       {ok ? rows.map(r => {
         const a = ciAvg(r.vals);
         return (
-          <div key={r.label} className="ci-cmp-row">
+          <div key={r.label} className={`ci-cmp-row ${wide ? 'wide' : ''}`}>
             <div className="ci-cmp-lbl">{r.label}<small>{r.vals.length} days</small></div>
-            <div className="ci-bar"><div style={{ width: Math.round((a / 5) * 100) + '%' }} className={r.alt ? 'alt' : ''} /></div>
-            <div className="ci-cmp-val">{a.toFixed(1)}</div>
+            <div className="ci-bar"><div style={{ width: Math.min(100, Math.round((a / max) * 100)) + '%' }} className={r.alt ? 'alt' : ''} /></div>
+            <div className="ci-cmp-val">{format(a)}</div>
           </div>
         );
       }) : <div className="ci-hint">Needs at least {CI_MIN_GROUP} days on each side. {rows.map(r => `${r.label}: ${r.vals.length}`).join(' · ')}.</div>}
@@ -18202,7 +18224,7 @@ function CiCompare({ title, rows }) {   // rows: [{label, vals}] — bar per row
 function ciTagCount(e, id) { const v = e && e.tg && e.tg[id]; return v === true ? 1 : (typeof v === 'number' ? v : 0); }
 function ciTagEffect(all, id, days) {
   const mk = () => ({ wm: [], om: [], we: [], oe: [] });
-  const out = { same: mk(), next: mk() };
+  const out = { same: mk(), next: mk(), night: { w: [], o: [] } };
   let used = 0, total = 0, seen = 0;
   days.forEach(dk => {
     const e = all[dk];
@@ -18212,6 +18234,8 @@ function ciTagEffect(all, id, days) {
     if (had) { used++; total += n; }
     if (e.mood > 0) (had ? out.same.wm : out.same.om).push(e.mood);
     if (e.energy > 0) (had ? out.same.we : out.same.oe).push(e.energy);
+    const night = ciNightAfter(all, dk);
+    if (night != null) (had ? out.night.w : out.night.o).push(night);
     const nx = all[fmtLocal(addDays(parseLocal(dk), 1))];
     if (nx) {
       if (nx.mood > 0) (had ? out.next.wm : out.next.om).push(nx.mood);
@@ -18221,11 +18245,30 @@ function ciTagEffect(all, id, days) {
   return { ...out, used, total, seen };
 }
 
+function ciTagTiming(all, id, days, cut) {   // days with the tag AND a time, split at the cutoff
+  const mk = () => ({ s: [], e: [], m: [] });
+  const out = { early: mk(), late: mk() };
+  const c = ciLateMins(cut);
+  days.forEach(dk => {
+    const en = all[dk];
+    const at = en && ciTagCount(en, id) > 0 ? ciLateMins((en.tgAt || {})[id]) : null;
+    if (at == null) return;
+    const g = at < c ? out.early : out.late;
+    const night = ciNightAfter(all, dk);
+    if (night != null) g.s.push(night);
+    const nx = all[fmtLocal(addDays(parseLocal(dk), 1))];
+    if (nx && nx.energy > 0) g.e.push(nx.energy);
+    if (nx && nx.mood > 0) g.m.push(nx.mood);
+  });
+  return out;
+}
+
 function CiTagSheet({ def, defs, onSave, onDelete, onClose }) {
   const isNew = !def;
   const [name, setName] = useState(def ? def.name : '');
   const [kind, setKind] = useState(def ? def.kind : 'tag');
   const [step, setStep] = useState(def && def.step ? String(def.step) : '1');
+  const [timed, setTimed] = useState(!!(def && def.timed));
   const [err, setErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   useEffect(() => {
@@ -18240,6 +18283,7 @@ function CiTagSheet({ def, defs, onSave, onDelete, onClose }) {
     const st = parseFloat(step);
     const out = { id: def ? def.id : 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), name: nm, kind };
     if (kind === 'count') out.step = isFinite(st) && st > 0 ? Math.min(Math.round(st * 100) / 100, 99999) : 1;
+    if (timed) out.timed = true;
     onSave(out);
   }
   return (
@@ -18265,6 +18309,9 @@ function CiTagSheet({ def, defs, onSave, onDelete, onClose }) {
             <div className="ci-hint">Use 1 for cups or drinks, or something like 50 for milligrams. You can also tap the number and type it.</div>
           </>
         )}
+        <div className="ci-tp-lbl">Time of day</div>
+        <div><button type="button" className={`ci-tag ${timed ? 'on' : ''}`} aria-pressed={timed} onClick={() => setTimed(v => !v)}>{timed ? '✓ Track time' : 'Track time'}</button></div>
+        <div className="ci-hint">Adds a place to note the last time it happened each day.</div>
         {!isNew && <div className="ci-hint">Deleting only removes it from the list; days you already logged keep their data.</div>}
         <div className="ci-tp-foot">
           {!isNew ? (confirmDel
@@ -18279,7 +18326,7 @@ function CiTagSheet({ def, defs, onSave, onDelete, onClose }) {
 }
 
 function ciRound(n) { return Math.round(n * 100) / 100; }
-function CiTags({ defs, tg, onSet, onOpenSheet }) {
+function CiTags({ defs, tg, tgAt, onSet, onSetTime, onOpenSheet }) {
   const [editing, setEditing] = useState(false);
   const [numEdit, setNumEdit] = useState(null);   // { id, draft } while typing a counter value by hand
   const list = defs || [];
@@ -18327,15 +18374,26 @@ function CiTags({ defs, tg, onSet, onOpenSheet }) {
         })}
         <button type="button" className="ci-tag add" onClick={() => onOpenSheet(null)}>+ New</button>
       </div>
+      {!editing && list.filter(d => d.timed && ciTagCount({ tg }, d.id) > 0).map(d => (
+        <div key={d.id} className="ci-timerow">
+          <span>{d.name} <small>last time</small></span>
+          <CiTimeField label={`${d.name}, last time`} value={(tgAt || {})[d.id] || ''} fallback={fitNowHM()} onChange={v => onSetTime(d.id, v)} />
+        </div>
+      ))}
     </div>
   );
 }
 
 function CiTagTrends({ defs, all, days, pick, setPick }) {
   const list = defs || [];
+  const [cuts, setCuts] = useState({});   // chosen cutoff per tag (not saved)
   if (!list.length) return null;
   const d = list.find(x => x.id === pick) || list[0];
   const fx = ciTagEffect(all, d.id, days);
+  const times = d.timed ? days.map(dk => all[dk] && ciTagCount(all[dk], d.id) > 0 ? (all[dk].tgAt || {})[d.id] : null).filter(Boolean) : [];
+  const cut = cuts[d.id] || ciMedianTime(times);
+  const tm = d.timed ? ciTagTiming(all, d.id, days, cut) : null;
+  const early = 'Before ' + ciFmt12(cut), late = ciFmt12(cut) + ' or later';
   const w = 'With ' + d.name, wo = 'Without';
   return (
     <div className="ci-card">
@@ -18347,6 +18405,18 @@ function CiTagTrends({ defs, all, days, pick, setPick }) {
       <CiCompare title="Mood the same day" rows={[{ label: w, vals: fx.same.wm }, { label: wo, vals: fx.same.om, alt: true }]} />
       <CiCompare title="Mood the next day" rows={[{ label: w, vals: fx.next.wm }, { label: wo, vals: fx.next.om, alt: true }]} />
       <CiCompare title="Energy the next day" rows={[{ label: w, vals: fx.next.we }, { label: wo, vals: fx.next.oe, alt: true }]} />
+      <CiCompare title="Sleep that night (time in bed)" max={600} format={ciHours} wide rows={[{ label: w, vals: fx.night.w }, { label: wo, vals: fx.night.o, alt: true }]} />
+      {d.timed && (
+        <>
+          <div className="ci-timerow split">
+            <span>Earlier vs later <small>{times.length} {times.length === 1 ? 'day' : 'days'} with a time</small></span>
+            <CiTimeField label="Compare before and after" value={cut} onChange={v => setCuts(c => ({ ...c, [d.id]: v }))} />
+          </div>
+          <CiCompare title="Sleep that night (time in bed)" max={600} format={ciHours} wide rows={[{ label: early, vals: tm.early.s }, { label: late, vals: tm.late.s, alt: true }]} />
+          <CiCompare title="Energy the next day" rows={[{ label: early, vals: tm.early.e }, { label: late, vals: tm.late.e, alt: true }]} />
+          <CiCompare title="Mood the next day" rows={[{ label: early, vals: tm.early.m }, { label: late, vals: tm.late.m, alt: true }]} />
+        </>
+      )}
     </div>
   );
 }
@@ -18420,7 +18490,14 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
   function setTag(id, val) {
     const cur = { ...((e && e.tg) || {}) };
     if (!val) delete cur[id]; else cur[id] = val;
-    patch({ tg: cur });
+    const at = { ...((e && e.tgAt) || {}) };
+    if (!val) delete at[id];   // un-logging a tag drops its time too
+    patch({ tg: cur, tgAt: at });
+  }
+  function setTagTime(id, val) {
+    const at = { ...((e && e.tgAt) || {}) };
+    if (val) at[id] = val; else delete at[id];
+    patch({ tgAt: at });
   }
   function saveTagDef(def) {
     setTagDefs(l => (l || []).some(x => x.id === def.id) ? l.map(x => x.id === def.id ? def : x) : [...(l || []), def]);
@@ -18437,9 +18514,14 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
     const g = ciPatterns(all, fitnessLog, days);
     const laneDefs = laneIds === null ? (tagDefs || []).slice(0, 3) : (tagDefs || []).filter(d => laneIds.includes(d.id));
     const lanes = laneDefs.slice(0, 5).map(d => {
-      const vals = {};
-      days.forEach(dk => { const n = ciTagCount(all[dk], d.id); if (n > 0) vals[dk] = n; });
-      return { id: d.id, name: d.name, kind: d.kind, vals };
+      const vals = {}, times = {};
+      days.forEach(dk => {
+        const n = ciTagCount(all[dk], d.id);
+        if (n <= 0) return;
+        vals[dk] = n;
+        if (d.timed && (all[dk].tgAt || {})[d.id]) times[dk] = all[dk].tgAt[d.id];
+      });
+      return { id: d.id, name: d.name, kind: d.kind, vals, times };
     });
     const recent = Object.keys(all).filter(dk => dk <= todayKey && ciHasData(all[dk])).sort().reverse().slice(0, 5);
     return (
@@ -18554,7 +18636,7 @@ function CheckinView({ checkins, setCheckins, habitGoals, habitCompletions, fitn
           <CiLineField id="ci-diff" value={e.diff} placeholder="One thing you would change next time" onChange={v => patch({ diff: v })} />
         </div>
 
-        <CiTags defs={tagDefs} tg={e.tg} onSet={setTag} onOpenSheet={d => setTagSheet(d)} />
+        <CiTags defs={tagDefs} tg={e.tg} tgAt={e.tgAt} onSet={setTag} onSetTime={setTagTime} onOpenSheet={d => setTagSheet(d)} />
         {tagSheet !== undefined && <CiTagSheet def={tagSheet} defs={tagDefs} onSave={saveTagDef} onDelete={deleteTagDef} onClose={() => setTagSheet(undefined)} />}
 
         <div className="ci-chips">
