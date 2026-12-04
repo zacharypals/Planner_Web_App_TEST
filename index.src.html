@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.110.0 -->
+<!-- LP Planner v5.110.1 -->
+<!-- v5.110.1 — Fitness Day view: drag-to-reorder works with the mouse again (pointer events for mouse, touch and pen, no HTML5 drag/drop); the drop line shows where the exercise will land; the list scrolls when dragging near its top or bottom. -->
 <!-- v5.110.0 — Check-in: any tag or counter can "Track time" (the last time that day, entered by hand). Trends shows it in the tapped-day readout and compares earlier vs later; Tag effects also gets "Sleep that night". -->
 <!-- v5.109.0 — Check-in Trends: time in bed the night before shows as bars behind the mood & energy lines (hours on the right). Tag rows are taller with bars lined up with the days; tap a day for its numbers; tap a tag's name to shade its days up the chart. -->
 <!-- v5.108.2 — Weekly, light themes: today's column has a slightly richer tint and a soft gold border (List and Time blocks). -->
@@ -16601,7 +16602,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.110.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.110.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19429,7 +19430,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
 
   const pendingSetFocus = useRef(null); // key: `${dk}-${exId}-${setId}`
   const setFirstInputRefs = useRef({}); // key -> DOM input element
-  const touchDragActiveRef = useRef(false); // true while a touch-based exercise drag (mobile) is in progress
+  const exDragRef = useRef(null); // v5.110.1: the Day-view reorder drag in progress (mouse, touch or pen)
 
   const dateKey = fmt(selectedDate);
   const weekStart = getWeekStart(selectedDate);
@@ -19639,6 +19640,62 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
       next.splice(to, 0, moved);
       return next;
     });
+  }
+  // v5.110.1 — Day-view reorder runs on pointer events for mouse, touch and pen alike (no HTML5 drag/drop).
+  // Everything the drag needs lives in exDragRef, so releasing never depends on a re-render having happened.
+  function startExDrag(e, dk, ex) {
+    if (e.button!==0 || exDragRef.current) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const handle=e.currentTarget;
+    try{ handle.setPointerCapture(e.pointerId); }catch(err){}
+    let scroller=handle.parentElement;
+    while (scroller && !(scroller.scrollHeight>scroller.clientHeight && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) scroller=scroller.parentElement;
+    const d={dk, exId:ex.id, overId:null, x:e.clientX, y:e.clientY, startY:e.clientY, pointerId:e.pointerId, scroller:scroller||document.scrollingElement, raf:0};
+    exDragRef.current=d;
+    setDragEx({exId:ex.id,fromDk:dk,exerciseId:ex.exerciseId});
+    const tick=()=>{   // scroll while the pointer is held near the top or bottom of the list
+      if (exDragRef.current!==d) return;
+      if (!handle.isConnected) { exDragRef.current=null; return; }   // view changed mid-drag
+      const sc=d.scroller, whole=sc===document.scrollingElement;
+      const r=whole?null:sc.getBoundingClientRect();
+      const top=Math.max(0, r?r.top:0), bottom=Math.min(window.innerHeight, r?r.bottom:window.innerHeight);
+      const edge=56;
+      const step=(d.y<top+edge && d.y<d.startY) ? -10 : (d.y>bottom-edge && d.y>d.startY) ? 10 : 0;
+      if (step) { const was=sc.scrollTop; sc.scrollTop+=step; if (sc.scrollTop!==was) findExDropTarget(); }
+      d.raf=requestAnimationFrame(tick);
+    };
+    d.raf=requestAnimationFrame(tick);
+  }
+  function findExDropTarget() {
+    const d=exDragRef.current;
+    if (!d) return;
+    // Nearest tile by height, so gaps and the space past the first/last tile still count; off to the side cancels.
+    let best=null, bestGap=Infinity;
+    document.querySelectorAll('[data-ex-id]').forEach(t=>{
+      const r=t.getBoundingClientRect();
+      if (d.x<r.left || d.x>r.right) return;
+      const gap=d.y<r.top ? r.top-d.y : d.y>r.bottom ? d.y-r.bottom : 0;
+      if (gap<bestGap) { best=t; bestGap=gap; }
+    });
+    d.overId=best?best.getAttribute('data-ex-id'):null;
+    setDragOverExId(d.overId);
+  }
+  function moveExDrag(e) {
+    const d=exDragRef.current;
+    if (!d || e.pointerId!==d.pointerId) return;
+    e.preventDefault();
+    d.x=e.clientX; d.y=e.clientY;
+    findExDropTarget();
+  }
+  function endExDrag(e, drop) {
+    const d=exDragRef.current;
+    if (!d || e.pointerId!==d.pointerId) return;
+    if (drop) { d.x=e.clientX; d.y=e.clientY; findExDropTarget(); }
+    exDragRef.current=null;
+    cancelAnimationFrame(d.raf);
+    if (drop && d.overId && d.overId!==d.exId) reorderExercises(d.dk, d.exId, d.overId);
+    setDragEx(null); setDragOverExId(null);
   }
   function moveExercise(fromDk, toDk, exId) {
     if (fromDk===toDk) return;
@@ -19903,23 +19960,19 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     const stats=exStats(ex);
     const libEx=fitnessExercises.find(e=>e.id===ex.exerciseId);
     const isCardio=libEx?.category==='Cardio';
-    const isDropTarget = isDayView && dragOverExId===ex.id && dragEx?.exId!==ex.id;
+    const isDropTarget = isDayView && !!dragEx && dragOverExId===ex.id && dragEx.exId!==ex.id;
+    // Dragging down lands after the target, dragging up lands before it; the line is drawn on that side.
+    const dayIds = isDropTarget ? getDayExercises(dk).map(e=>e.id) : null;
+    const dropBelow = isDropTarget && dayIds.indexOf(dragEx.exId) < dayIds.indexOf(ex.id);
     const isCollapsed = isDayView && !!ex.collapsed;
     const prs = prForEntry(prIndex, ex.exerciseId, dk, ex.sets, isCardio);   // v5.17.0
     return (
       <div key={ex.id}
         data-ex-id={ex.id}
-        style={{position:'relative',opacity:(isDayView&&dragEx?.exId===ex.id)?0.45:1}}
-        onDragOver={isDayView ? e=>{e.preventDefault();setDragOverExId(ex.id);} : undefined}
-        onDragLeave={isDayView ? ()=>setDragOverExId(null) : undefined}
-        onDrop={isDayView ? e=>{
-          e.preventDefault();
-          if(dragEx?.exId) reorderExercises(dk, dragEx.exId, ex.id);
-          setDragEx(null); setDragOverExId(null);
-        } : undefined}>
-        {/* Drop indicator line above */}
+        style={{position:'relative',opacity:(isDayView&&dragEx?.exId===ex.id)?0.45:1}}>
+        {/* Drop indicator line: where the exercise will land */}
         {isDropTarget && (
-          <div style={{position:'absolute',top:-6,left:0,right:0,height:3,
+          <div data-testid="ex-drop-line" style={{position:'absolute',[dropBelow?'bottom':'top']:-6,left:0,right:0,height:3,
             background:'var(--accent)',borderRadius:2,zIndex:10,
             boxShadow:'0 0 0 2px var(--accent-light)'}}/>
         )}
@@ -19929,40 +19982,14 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
           style={isDayView ? {cursor:'pointer'} : undefined}>
           {isDayView && (
             <span
-              draggable={true}
-              onDragStart={e=>{e.stopPropagation();setDragEx({exId:ex.id,fromDk:dk,exerciseId:ex.exerciseId});}}
-              onDragEnd={()=>{setDragEx(null);setDragOverExId(null);}}
               onClick={e=>e.stopPropagation()}
-              onPointerDown={e=>{
-                if(e.pointerType!=='touch') return;
-                e.stopPropagation();
-                e.preventDefault();
-                touchDragActiveRef.current=true;
-                try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(err){}
-                setDragEx({exId:ex.id,fromDk:dk,exerciseId:ex.exerciseId});
-              }}
-              onPointerMove={e=>{
-                if(e.pointerType!=='touch'||!touchDragActiveRef.current) return;
-                e.preventDefault();
-                const el=document.elementFromPoint(e.clientX,e.clientY);
-                const tile=el&&el.closest('[data-ex-id]');
-                setDragOverExId(tile?tile.getAttribute('data-ex-id'):null);
-              }}
-              onPointerUp={e=>{
-                if(e.pointerType!=='touch'||!touchDragActiveRef.current) return;
-                e.preventDefault();
-                touchDragActiveRef.current=false;
-                if(dragEx?.exId && dragOverExId && dragOverExId!==dragEx.exId){
-                  reorderExercises(dk, dragEx.exId, dragOverExId);
-                }
-                setDragEx(null); setDragOverExId(null);
-              }}
-              onPointerCancel={()=>{
-                touchDragActiveRef.current=false;
-                setDragEx(null); setDragOverExId(null);
-              }}
+              onPointerDown={e=>startExDrag(e,dk,ex)}
+              onPointerMove={moveExDrag}
+              onPointerUp={e=>endExDrag(e,true)}
+              onPointerCancel={e=>endExDrag(e,false)}
+              onLostPointerCapture={e=>endExDrag(e,false)}
               title="Drag to reorder"
-              style={{cursor:'grab',color:'var(--ink-faint)',fontSize:14,padding:'0 4px 0 0',
+              style={{cursor:dragEx?.exId===ex.id?'grabbing':'grab',color:'var(--ink-faint)',fontSize:14,padding:'0 4px 0 0',
                 lineHeight:1,flexShrink:0,opacity:0.4,userSelect:'none',WebkitUserSelect:'none',
                 WebkitTouchCallout:'none',touchAction:'none'}}
               onMouseEnter={e=>e.currentTarget.style.opacity='0.9'}
