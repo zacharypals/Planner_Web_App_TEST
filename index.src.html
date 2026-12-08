@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.111.0 -->
+<!-- LP Planner v5.112.0 -->
+<!-- v5.112.0 — Fitness Day view on phones and iPads: tapping Reps, Weight, Distance, Min or Sec opens a pill-style number pad (docked at the bottom, the page behind stays tappable) instead of the keyboard. Done closes it; + Set adds a set and opens the pad on it (what Enter did). Chips: “Same as last set”, and −5 / +5 on weight. The + Set button under each exercise is bigger on touch. A per-device “Number pad: on / off” line sits under the exercises (or tap Keyboard on the pad). Desktop and mouse are unchanged. -->
 <!-- v5.111.0 — Fitness goals can count more than one exercise: open a goal in Fitness › Goals and use “Also counts” to add exercises (e.g. Burpees toward the push-up goal). The goal's progress, pace and monthly breakdown include them, new periods / new targets keep them, and the name shows “Push-Ups + Burpees”. Stored as an optional alsoExerciseIds list on the goal, so older copies of the app simply ignore it. -->
 <!-- v5.110.1 — Fitness Day view: drag-to-reorder works with the mouse again (pointer events for mouse, touch and pen, no HTML5 drag/drop); the drop line shows where the exercise will land; the list scrolls when dragging near its top or bottom. -->
 <!-- v5.110.0 — Check-in: any tag or counter can "Track time" (the last time that day, entered by hand). Trends shows it in the tapped-day readout and compares earlier vs later; Tag effects also gets "Sleep that night". -->
@@ -727,6 +728,25 @@
     outline: none;
   }
   .set-input:focus { border-color: var(--accent); }
+  /* v5.112.0 — touch devices: the set boxes open the number pad instead of the keyboard */
+  .set-input.pad { cursor: pointer; caret-color: transparent; -webkit-user-select: none; user-select: none; }
+  .set-input.pad-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
+  .fp-wrap { position: fixed; inset: 0; z-index: 400; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+  .fp-sheet { pointer-events: auto; width: 100%; max-width: 420px; box-sizing: border-box; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-bottom: none; border-radius: 24px 24px 0 0; padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 28px rgba(20,16,32,.28); font-family: 'DM Sans',sans-serif; display: flex; flex-direction: column; gap: 8px; }
+  .fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .fp-head span { font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp-head b { font-family: 'Playfair Display',serif; font-size: 30px; color: var(--accent); white-space: nowrap; }
+  .fp-head b small { font-family: 'DM Mono',monospace; font-size: 11px; color: var(--ink-light); margin-left: 4px; font-weight: 400; }
+  .fp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .fp-chips button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--cream); color: var(--ink); font-size: 13px; font-weight: 600; font-family: 'DM Sans',sans-serif; cursor: pointer; }
+  .fp-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+  .fp-grid button { min-height: 48px; border-radius: 999px; border: 1px solid var(--border); background: var(--cream); color: var(--ink); font-family: 'DM Sans',sans-serif; font-size: 20px; font-weight: 600; cursor: pointer; touch-action: manipulation; }
+  .fp-grid button, .fp-chips button, .fp-foot button, .set-input.pad { -webkit-tap-highlight-color: transparent; }
+  .fp-grid button:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  [data-theme="dark"] .fp-grid button:active { color: #14121b; }
+  .fp-foot { display: flex; align-items: center; gap: 10px; }
+  .fp-foot > :first-child { margin-right: auto; }
+  .fp-toggle { display: block; margin: 6px auto 0; background: none; border: none; color: var(--ink-faint); font-size: 11px; font-family: 'DM Mono',monospace; cursor: pointer; padding: 10px; }
   .set-label {
     font-family: 'DM Mono', monospace; font-size: 9px; color: var(--ink-faint);
     flex-shrink: 0;
@@ -16609,7 +16629,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.111.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.112.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19402,6 +19422,35 @@ function FxConfirmSheet({ title, sub, confirmLabel, onConfirm, onCancel }) {
     </div>, document.body);
 }
 
+// v5.112.0 — number pad for the Fitness Day view on touch devices. A docked pill sheet: the page behind stays tappable,
+// so you can jump to another box without closing it. All the logic (which box, what the keys do) lives in FitnessView.
+function FitNumPad({ title, valueText, unit, allowDot, chips, onKey, onDone, onAddSet, onKeyboard }) {
+  useEffect(() => {
+    const k = ev => { if (ev.key === 'Escape') onDone(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onDone]);
+  const keys = ['1','2','3','4','5','6','7','8','9', allowDot ? '.' : '', '0', '⌫'];
+  return ReactDOM.createPortal(
+    <div className="fp-wrap">
+      <div className="fp-sheet" role="dialog" aria-label={title} data-testid="fit-numpad">
+        <div className="ci-tp-handle" />
+        <div className="fp-head"><span>{title}</span><b aria-live="polite">{valueText || '—'}<small>{unit}</small></b></div>
+        {chips.length > 0 && <div className="fp-chips">{chips.map(c => <button key={c.key} type="button" onClick={c.run}>{c.label}</button>)}</div>}
+        <div className="fp-grid">
+          {keys.map((k, i) => k === '' ? <span key={i} /> : (
+            <button key={i} type="button" aria-label={k === '⌫' ? 'Backspace' : k === '.' ? 'Decimal point' : k} onClick={() => onKey(k)}>{k}</button>
+          ))}
+        </div>
+        <div className="fp-foot">
+          <button type="button" className="ci-link" onClick={onKeyboard}>Keyboard</button>
+          <button type="button" className="ci-btn" onClick={onAddSet} data-testid="fit-numpad-addset">+ Set</button>
+          <button type="button" className="ci-primary" onClick={onDone} data-testid="fit-numpad-done">Done</button>
+        </div>
+      </div>
+    </div>, document.body);
+}
+
 function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessExercises, fitnessGoals, setFitnessGoals, projects, habitGoals, habitCompletions, habitQty, fitnessCompare, setFitnessCompare, fitnessDotColors, setFitnessDotColors }) {
   const today = new Date(); today.setHours(0,0,0,0);
   const [selectedDate, setSelectedDate] = useState(today);
@@ -19436,6 +19485,13 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
   }
 
   const pendingSetFocus = useRef(null); // key: `${dk}-${exId}-${setId}`
+  // v5.112.0 — number pad (touch devices only; a per-device switch turns it off). numpad = { dk, exId, setId, field, fresh }
+  const [coarse] = useState(() => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } });
+  const [padOff, setPadOffRaw] = useState(() => lsGet('fitNumpadOff') === '1');
+  const padOn = coarse && !padOff;
+  const [numpad, setNumpad] = useState(null);
+  const PAD_UNIT = { reps: 'reps', weight: 'lbs', dist: 'mi', min: 'min', sec: 'sec' };
+  const PAD_LABEL = { reps: 'Reps', weight: 'Weight', dist: 'Distance', min: 'Minutes', sec: 'Seconds' };
   const setFirstInputRefs = useRef({}); // key -> DOM input element
   const exDragRef = useRef(null); // v5.110.1: the Day-view reorder drag in progress (mouse, touch or pen)
 
@@ -19724,6 +19780,68 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
       };
     });
   }
+  function padSetOf(np) {
+    const ex = getDayExercises(np.dk).find(e => e.id === np.exId);
+    const si = ex ? ex.sets.findIndex(x => x.id === np.setId) : -1;
+    return { ex, si, set: si >= 0 ? ex.sets[si] : null };
+  }
+  function padGet(set, field) {
+    if (field === 'min') return (set.time || '').split(':')[0] || '';
+    if (field === 'sec') { const p = (set.time || '').split(':'); return p.length > 1 ? p[1] : ''; }
+    return String(set[field] === undefined || set[field] === null ? '' : set[field]);
+  }
+  function padPut(np, val) {
+    const { set } = padSetOf(np); if (!set) return;
+    if (np.field === 'min') { const tp = (set.time || '').split(':'); const sc = tp.length > 1 ? tp[1] : ''; updateSet(np.dk, np.exId, np.setId, { time: val + (sc !== '' ? ':' + sc : '') }); }
+    else if (np.field === 'sec') { const mn = (set.time || '').split(':')[0] || '0'; updateSet(np.dk, np.exId, np.setId, { time: mn + ':' + val }); }
+    else updateSet(np.dk, np.exId, np.setId, { [np.field]: val });
+  }
+  function padReveal(setId, field) {   // scroll the box up above the sheet if it would sit underneath it
+    setTimeout(() => {
+      const el = document.querySelector(`[data-fp="${setId}-${field}"]`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 440 || r.top < 70) { el.style.scrollMarginTop = '120px'; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }, 60);
+  }
+  function openPad(dk, ex, set, field) {
+    if (!padOn) return;
+    setNumpad({ dk, exId: ex.id, setId: set.id, field, fresh: true });
+    padReveal(set.id, field);
+  }
+  function padPress(k) {
+    const np = numpad; if (!np) return;
+    const { set } = padSetOf(np); if (!set) return;
+    const cur = np.fresh ? '' : padGet(set, np.field);   // the first key replaces what was there
+    const dotOk = np.field === 'weight' || np.field === 'dist';
+    let next = cur;
+    if (k === '⌫') next = np.fresh ? '' : cur.slice(0, -1);
+    else if (k === '.') { if (!dotOk || cur.includes('.')) return; next = (cur === '' ? '0' : cur) + '.'; }
+    else {
+      next = cur === '0' ? k : cur + k;
+      const maxLen = np.field === 'min' ? 3 : np.field === 'sec' ? 2 : np.field === 'reps' ? 4 : 6;
+      if (next.replace('.', '').length > maxLen) return;
+      if (next.includes('.') && next.split('.')[1].length > 2) return;
+      if (np.field === 'sec' && Number(next) > 59) next = '59';
+    }
+    padPut(np, next);
+    setNumpad({ ...np, fresh: false });
+  }
+  function addSetAndFocus(dk, ex) {   // + Set: on touch devices opens the pad on the new set's first box (what Enter does with a keyboard)
+    if (!padOn) { addSet(dk, ex.id, true); return; }
+    const id = addSet(dk, ex.id, false);
+    const cardio = (fitnessExercises.find(l => l.id === ex.exerciseId) || {}).category === 'Cardio';
+    const field = cardio ? 'dist' : 'reps';
+    setNumpad({ dk, exId: ex.id, setId: id, field, fresh: true });
+    padReveal(id, field);
+  }
+  function setPadOff(off) { lsSet('fitNumpadOff', off ? '1' : '0'); setPadOffRaw(off); setNumpad(null); }
+  function sInp(dk, ex, set, field, base) {   // extra props for a set box: the pad opens on tap instead of the keyboard
+    if (!padOn) return { className: base };
+    const active = !!numpad && numpad.setId === set.id && numpad.field === field && numpad.exId === ex.id && numpad.dk === dk;
+    return { className: base + ' pad' + (active ? ' pad-on' : ''), readOnly: true, inputMode: 'none', 'data-fp': set.id + '-' + field, onClick: () => openPad(dk, ex, set, field) };
+  }
+  useEffect(() => { setNumpad(null); }, [fitView, dateKey]);
   function updateSet(dk, exId, setId, patch) {
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:e.sets.map(s=>s.id!==setId?s:{...s,...patch})}));
   }
@@ -19731,6 +19849,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     const newId = 's'+Date.now();
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:[...e.sets,{id:newId,reps:'',weight:'',dist:'',time:'',note:'',done:false}]}));
     if (focusAfter) pendingSetFocus.current = `${dk}-${exId}-${newId}`;
+    return newId;
   }
   useEffect(() => {
     if (pendingSetFocus.current) {
@@ -20051,20 +20170,20 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
                 <div className="set-row-main">
                 <span className="set-num">{si+1}</span>
                 {isCardio?(<>
-                  <input type="number" min="0" step="0.01" className="set-input set-cw-dist" placeholder="—" value={set.dist||''}
+                  <input type="number" min="0" step="0.01" {...sInp(dk,ex,set,'dist','set-input set-cw-dist')} placeholder="—" value={set.dist||''}
                     ref={el=>setFirstInputRefs.current[focusKey]=el}
                     onChange={e=>updateSet(dk,ex.id,set.id,{dist:e.target.value})} onKeyDown={handleEnter} style={{width:60,opacity:set.done?0.6:1}}/>
                   {(()=>{
                     const tp=(set.time||'').split(':');
                     const tMins=tp[0]||''; const tSecs=tp.length>1?tp[1]:'';
                     return (<>
-                      <input type="number" min="0" inputMode="numeric" className="set-input set-cw-min" placeholder="0"
+                      <input type="number" min="0" inputMode="numeric" {...sInp(dk,ex,set,'min','set-input set-cw-min')} placeholder="0"
                         value={tMins}
                         onChange={e=>{const s=tSecs!==''?':'+tSecs:''; updateSet(dk,ex.id,set.id,{time:e.target.value+s});}}
                         onKeyDown={handleEnter}
                         style={{width:44,marginLeft:6,textAlign:'center',opacity:set.done?0.6:1}}/>
                       <span style={{fontFamily:"'DM Mono',monospace",fontSize:13,color:'var(--ink-faint)',flexShrink:0}}>:</span>
-                      <input type="number" min="0" max="59" inputMode="numeric" className="set-input set-cw-sec" placeholder="00"
+                      <input type="number" min="0" max="59" inputMode="numeric" {...sInp(dk,ex,set,'sec','set-input set-cw-sec')} placeholder="00"
                         value={tSecs}
                         onChange={e=>{const m=tMins||'0'; updateSet(dk,ex.id,set.id,{time:m+':'+e.target.value});}}
                         onKeyDown={handleEnter}
@@ -20073,11 +20192,11 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
                   })()}
                   <span className="set-label set-cw-pace" style={{width:56,textAlign:'center',fontWeight:pace?700:400,color:pace?'var(--gold)':'var(--ink-faint)',fontSize:pace?11:9}}>{pace||'—'}</span>
                 </>):(<>
-                  <input type="number" min="0" className="set-input" placeholder="—" value={set.reps||''}
+                  <input type="number" min="0" {...sInp(dk,ex,set,'reps','set-input')} placeholder="—" value={set.reps||''}
                     ref={el=>setFirstInputRefs.current[focusKey]=el}
                     onChange={e=>updateSet(dk,ex.id,set.id,{reps:e.target.value})} onKeyDown={handleEnter} style={{opacity:set.done?0.6:1}}/>
                   <span className="set-label">×</span>
-                  <input type="number" min="0" className="set-input" placeholder="—" value={set.weight||''}
+                  <input type="number" min="0" {...sInp(dk,ex,set,'weight','set-input')} placeholder="—" value={set.weight||''}
                     onChange={e=>updateSet(dk,ex.id,set.id,{weight:e.target.value})} onKeyDown={handleEnter} style={{opacity:set.done?0.6:1}}/>
                   <span className="set-label">lbs</span>
                 </>)}
@@ -20097,8 +20216,9 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
             );
           })}
           <div style={{paddingTop:6}}>
-            <button onClick={()=>addSet(dk,ex.id,true)}
-              style={{background:'none',border:'1px solid var(--border)',borderRadius:4,cursor:'pointer',fontSize:10,color:'var(--ink-light)',padding:'2px 8px',fontFamily:"'DM Sans',sans-serif"}}>
+            <button onClick={()=>addSetAndFocus(dk,ex)}
+              style={{background:'none',border:'1px solid var(--border)',borderRadius:4,cursor:'pointer',fontSize:10,color:'var(--ink-light)',padding:'2px 8px',fontFamily:"'DM Sans',sans-serif",
+                ...(coarse?{width:'100%',minHeight:44,fontSize:13,fontWeight:600,borderRadius:'var(--radius-sm)'}:{})}}>
               + Set
             </button>
           </div>
@@ -20286,6 +20406,8 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
             <div style={{display:'flex',flexDirection:'column',gap:12}}>
               {exs.length===0&&<div style={{textAlign:'center',padding:'40px 20px',color:'var(--ink-faint)',fontSize:13,fontStyle:'italic'}}>No exercises logged.<br/><span style={{fontSize:11}}>Tap "+ Exercise" to start.</span></div>}
               {exs.map(ex=>renderExerciseBlock(dateKey,ex,true))}
+              {coarse&&exs.length>0&&<button type="button" className="fp-toggle" data-testid="fit-numpad-toggle" onClick={()=>setPadOff(padOn)}>Number pad: {padOn?'on':'off'} · tap to turn {padOn?'off':'on'}</button>}
+              {numpad&&padOn&&<div aria-hidden="true" style={{height:430}}/>}
             </div>
           );
         })()}
@@ -20558,6 +20680,23 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
         onClose={()=>setShowExPicker(null)}/>}
       {fxConfirm && (c => c ? <FxConfirmSheet title={c.title} sub={c.sub} onConfirm={fxConfirmYes} onCancel={()=>setFxConfirm(null)}/> : null)(fxConfirmContent())}
       {showLibManager&&<ExerciseLibraryManager exercises={fitnessExercises} onAdd={addExercise} onUpdate={updateExercise} onDelete={deleteExercise_lib} dotMeta={dotMeta} dotColors={fitnessDotColors} onDotColor={(k,c)=>setFitnessDotColors(m=>{const n={...dotMeta.colors,...(m||{})};if(c)n[k]=c;else delete n[k];return n;})} onClose={()=>setShowLibManager(false)}/>}
+      {numpad&&padOn&&(()=>{
+        const { ex, si, set } = padSetOf(numpad);
+        if (!set) return null;
+        const f = numpad.field, val = padGet(set, f), prev = si > 0 ? ex.sets[si - 1] : null;
+        const prevVal = prev ? padGet(prev, f) : '';
+        const act = patch => { padPut(numpad, patch); setNumpad({ ...numpad, fresh: false }); };
+        const chips = [];
+        if (prevVal !== '' && prevVal !== val) chips.push({ key: 'same', label: `Same as last set (${prevVal})`, run: () => act(prevVal) });
+        if (f === 'weight') {
+          const step = d => act(String(Math.max(0, Math.round(((parseFloat(val) || 0) + d) * 100) / 100)));
+          chips.push({ key: 'm5', label: '−5', run: () => step(-5) }, { key: 'p5', label: '+5', run: () => step(5) });
+        }
+        const exName = (fitnessExercises.find(l => l.id === ex.exerciseId) || {}).name || 'Exercise';
+        return <FitNumPad title={`${exName} · Set ${si + 1} · ${PAD_LABEL[f]}`} valueText={val} unit={PAD_UNIT[f]}
+          allowDot={f === 'weight' || f === 'dist'} chips={chips} onKey={padPress}
+          onDone={() => setNumpad(null)} onAddSet={() => addSetAndFocus(numpad.dk, ex)} onKeyboard={() => setPadOff(true)} />;
+      })()}
       {showGoalManager&&<GoalManager goals={fitnessGoals} exercises={fitnessExercises} focusKey={goalFocus}
         onAddVersion={addGoalVersion} onEdit={editGoalInPlace} onEnd={endGoal} onDelete={deleteGoalVersion}
         onCancelUpcoming={cancelUpcomingGoal} periodStart={periodStart}
