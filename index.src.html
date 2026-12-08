@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.110.1 -->
+<!-- LP Planner v5.111.0 -->
+<!-- v5.111.0 — Fitness goals can count more than one exercise: open a goal in Fitness › Goals and use “Also counts” to add exercises (e.g. Burpees toward the push-up goal). The goal's progress, pace and monthly breakdown include them, new periods / new targets keep them, and the name shows “Push-Ups + Burpees”. Stored as an optional alsoExerciseIds list on the goal, so older copies of the app simply ignore it. -->
 <!-- v5.110.1 — Fitness Day view: drag-to-reorder works with the mouse again (pointer events for mouse, touch and pen, no HTML5 drag/drop); the drop line shows where the exercise will land; the list scrolls when dragging near its top or bottom. -->
 <!-- v5.110.0 — Check-in: any tag or counter can "Track time" (the last time that day, entered by hand). Trends shows it in the tapped-day readout and compares earlier vs later; Tag effects also gets "Sleep that night". -->
 <!-- v5.109.0 — Check-in Trends: time in bed the night before shows as bars behind the mood & energy lines (hours on the right). Tag rows are taller with bars lined up with the days; tap a day for its numbers; tap a tag's name to shade its days up the chart. -->
@@ -4615,10 +4616,16 @@ function ruleSubs(fitnessExercises) {
 // instead of a library exercise id. Everything keyed on exerciseId (versions, auto-roll, grouping) keeps working.
 function fgSubKey(id) { return typeof id === 'string' && id.startsWith('sub:') ? id.slice(4) : null; }
 function fgGoalMatches(goal, ex, library) {
+  // v5.111.0 — a goal can also count other exercises (goal.alsoExerciseIds), e.g. Burpees toward a push-up goal
+  if (Array.isArray(goal.alsoExerciseIds) && goal.alsoExerciseIds.includes(ex.exerciseId)) return true;
   const k = fgSubKey(goal.exerciseId);
   if (k === null) return ex.exerciseId === goal.exerciseId;
   const lib = (library || []).find(e => e.id === ex.exerciseId);
   return !!lib && ruleSubKey(lib.subcategory) === k;
+}
+function fgGoalLabel(goal, library) {   // "Push-Ups + Burpees" when the goal counts extra exercises
+  const extra = (goal.alsoExerciseIds || []).map(id => (library || []).find(e => e.id === id)?.name).filter(Boolean);
+  return fgGoalName(goal.exerciseId, library) + (extra.length ? ' + ' + extra.join(' + ') : '');
 }
 function fgGoalName(exerciseId, library) {
   const k = fgSubKey(exerciseId);
@@ -16602,7 +16609,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.110.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.111.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19505,6 +19512,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
           toAdd.push({
             id: 'fg'+Date.now()+Math.random().toString(36).slice(2,6),
             exerciseId, period:p, target:prev.target, unit:prev.unit,
+            ...(prev.alsoExerciseIds && prev.alsoExerciseIds.length ? {alsoExerciseIds: prev.alsoExerciseIds} : {}),
             startDate: pStart, endDate: null,
           });
         }
@@ -19534,7 +19542,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
   }
 
   // ── Goal CRUD ────────────────────────────────────────────────────────────
-  function addGoalVersion(exerciseId, period, target, unit, startDk) {
+  function addGoalVersion(exerciseId, period, target, unit, startDk, alsoIds) {
     // v5.39.0: startDk can be this period's start or the next one's. The version that was running is closed the
     // day before the new one starts, so earlier periods keep the target that was active then.
     const t = parseFloat(target);
@@ -19555,9 +19563,14 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
         const stillOpen = !g.endDate || g.endDate >= newStart;
         return startsBefore && stillOpen ? {...g, endDate: prevEnd} : g;
       });
+      // v5.111.0: the new version keeps the extra exercises the running one counted (or the ones chosen for a brand-new goal)
+      const before = kept.filter(g => fam(g) && (!g.startDate || g.startDate < newStart))
+        .sort((a,b) => (b.startDate||'0').localeCompare(a.startDate||'0'))[0];
+      const also = alsoIds || (before && before.alsoExerciseIds) || [];
       return [...closed, {
         id:'fg'+Date.now(), exerciseId, period,
         target:t, unit,
+        ...(also.length ? {alsoExerciseIds: also} : {}),
         startDate: newStart, endDate: null,
       }];
     });
@@ -19926,7 +19939,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
         boxShadow:'0 1px 3px var(--shadow)',
       }}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:5}}>
-          <span style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",fontWeight:700,color:'var(--ink)'}}>{exName(goal.exerciseId)}</span>
+          <span style={{fontSize:12,fontFamily:"'DM Sans',sans-serif",fontWeight:700,color:'var(--ink)'}}>{fgGoalLabel(goal, fitnessExercises)}</span>
           <div style={{display:'flex',gap:6,alignItems:'center'}}>
             <span style={{fontSize:10,fontFamily:"'DM Mono',monospace",color:'var(--ink-light)',fontWeight:600}}>{actual.toLocaleString()} / {goal.target.toLocaleString()} {goal.unit}</span>
             <span style={{fontSize:10,fontFamily:"'DM Mono',monospace",fontWeight:700,
@@ -20146,7 +20159,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
           const PERIOD_ORDER={week:0,month:1,year:2};
           const groups={};
           activeGoals.forEach(g=>{
-            const name=fgGoalName(g.exerciseId, fitnessExercises);
+            const name=fgGoalLabel(g, fitnessExercises);
             if(!groups[name]) groups[name]=[];
             groups[name].push(g);
           });
@@ -20474,7 +20487,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
                   <div key={goal.id} style={{background:'var(--paper)',borderRadius:'var(--radius-lg)',border:'1px solid var(--border)',padding:'16px',boxShadow:'0 1px 4px var(--shadow)'}}>
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:12}}>
                       <div>
-                        <div style={{fontSize:15,fontFamily:"'DM Sans',sans-serif",fontWeight:700,color:'var(--ink)'}}>{exName(goal.exerciseId)}</div>
+                        <div style={{fontSize:15,fontFamily:"'DM Sans',sans-serif",fontWeight:700,color:'var(--ink)'}}>{fgGoalLabel(goal, fitnessExercises)}</div>
                         <div style={{fontSize:11,fontFamily:"'DM Mono',monospace",color:'var(--ink-faint)',marginTop:2}}>
                           Goal: {goal.target.toLocaleString()} {goal.unit} in {viewYear}
                         </div>
@@ -20571,7 +20584,7 @@ function goalDay(dk) {
 function goalRange(g) { return (g.startDate ? goalDay(g.startDate) : 'start') + ' – ' + (g.endDate ? goalDay(g.endDate) : 'now'); }
 const GOAL_UNITS = [['reps', 'Reps'], ['sets', 'Sets'], ['volume', 'Volume (lbs)'], ['distance', 'Distance (mi)'], ['sessions', 'Sessions']];
 
-function GoalFamilyRow({ fam, ended, isOpen, autoScroll, onToggle, thisStart, nextStart, onAddVersion, onEdit, onEnd, onDelete, onCancelUpcoming }) {
+function GoalFamilyRow({ fam, ended, exercises, isOpen, autoScroll, onToggle, thisStart, nextStart, onAddVersion, onEdit, onEnd, onDelete, onCancelUpcoming }) {
   const { exerciseId, period, versions, cur, up } = fam;
   const shown = cur || up || versions[0];
   const [tgt, setTgt] = useState(String(shown.target));
@@ -20591,6 +20604,8 @@ function GoalFamilyRow({ fam, ended, isOpen, autoScroll, onToggle, thisStart, ne
     setTgt(String(shown.target)); setUnit(shown.unit); setEndDate(shown.endDate || ''); setWarn(false);
   }, [shown.id, shown.target, shown.unit, shown.endDate]);
 
+  const alsoIds = shown.alsoExerciseIds || [];
+  const setAlso = ids => onEdit(shown.id, { alsoExerciseIds: ids.length ? ids : undefined });
   const dirty = parseFloat(tgt) !== shown.target || unit !== shown.unit || endDate !== (shown.endDate || '');
   const past = versions.filter(v => v.id !== shown.id && !(up && v.id === up.id));
   const inp = { fontSize: 12, fontFamily: "'DM Mono',monospace", border: '1px solid var(--border)', borderRadius: 4, padding: '3px 6px', outline: 'none', background: 'var(--surface)', color: 'var(--ink)', boxSizing: 'border-box' };
@@ -20611,7 +20626,7 @@ function GoalFamilyRow({ fam, ended, isOpen, autoScroll, onToggle, thisStart, ne
   function startNew() {
     const t = parseFloat(newTgt);
     if (!t) return;
-    onAddVersion(exerciseId, period, t, shown.unit, when === 'next' ? nextStart : thisStart);
+    onAddVersion(exerciseId, period, t, shown.unit, when === 'next' ? nextStart : thisStart, shown.alsoExerciseIds);
     setChanging(false); setNewTgt(''); setWhen('now');
   }
   function endIt() {
@@ -20667,6 +20682,22 @@ function GoalFamilyRow({ fam, ended, isOpen, autoScroll, onToggle, thisStart, ne
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6 }}>
                 <span style={{ fontSize: 10, fontFamily: "'DM Mono',monospace", color: 'var(--ink-faint)', flexShrink: 0 }}>End date</span>
                 <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} style={{ ...inp, flex: 1, fontSize: 11 }} />
+              </div>
+              {/* v5.111.0 — also count other exercises toward this goal (saves straight away) */}
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 10, fontFamily: "'DM Mono',monospace", color: 'var(--ink-faint)', marginBottom: 4 }}>Also counts</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                  {alsoIds.map(id => { const e = (exercises || []).find(x => x.id === id); return e ? (
+                    <button key={id} onClick={() => setAlso(alsoIds.filter(x => x !== id))} title="Stop counting this exercise"
+                      style={{ background: 'var(--accent-light)', border: '1px solid var(--accent)', color: 'var(--ink)', borderRadius: 999, padding: '2px 8px', fontSize: 11, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{e.name} ✕</button>
+                  ) : null; })}
+                  <select value="" onChange={e => { if (e.target.value) setAlso([...alsoIds, e.target.value]); }}
+                    style={{ ...inp, fontFamily: "'DM Sans',sans-serif", fontSize: 11, maxWidth: 150 }}>
+                    <option value="">+ Add exercise…</option>
+                    {(exercises || []).filter(e => e.id !== exerciseId && !alsoIds.includes(e.id)).sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  </select>
+                </div>
+                {alsoIds.length > 0 && <div style={{ fontSize: 10, color: 'var(--ink-faint)', marginTop: 3, lineHeight: 1.4 }}>Applies to every {period} this target covers.</div>}
               </div>
               {dirty && !warn && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
@@ -20752,7 +20783,7 @@ function GoalManager({ goals, exercises, focusKey, onAddVersion, onEdit, onEnd, 
     f.cur = f.versions.find(g => (!g.startDate || g.startDate <= todayDk) && (!g.endDate || g.endDate >= todayDk)) || null;
     const ups = f.versions.filter(g => g.startDate && g.startDate > todayDk);
     f.up = ups.length ? ups[ups.length - 1] : null;   // sorted newest first, so the last one starts soonest
-    f.name = fgGoalName(f.exerciseId, exercises);
+    f.name = fgGoalLabel(f.cur || f.up || f.versions[0], exercises);
     return f;
   }).sort((a, b) => a.name.localeCompare(b.name) || (PERIOD_ORDER[a.period] ?? 3) - (PERIOD_ORDER[b.period] ?? 3));
   const activeFams = fams.filter(f => f.cur || f.up);
@@ -20769,7 +20800,7 @@ function GoalManager({ goals, exercises, focusKey, onAddVersion, onEdit, onEnd, 
   }
   const sel = { fontSize: 12, fontFamily: "'DM Sans',sans-serif", border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '5px 6px', background: 'var(--surface)', color: 'var(--ink)', outline: 'none' };
   const rowProps = (f, ended) => ({
-    fam: f, ended, isOpen: openKey === f.key, autoScroll: f.key === focusKey,
+    fam: f, ended, exercises, isOpen: openKey === f.key, autoScroll: f.key === focusKey,
     onToggle: () => setOpenKey(k => k === f.key ? null : f.key),
     thisStart: periodStart(f.period), nextStart: nextStartFor(f.period),
     onAddVersion, onEdit, onEnd, onDelete, onCancelUpcoming,
