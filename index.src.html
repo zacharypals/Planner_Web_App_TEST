@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.113.0 -->
+<!-- LP Planner v5.114.0 -->
+<!-- v5.114.0 — Habits: an expanded habit has a colored header and Today / Schedule / Setup tabs (sidebar and list under the calendar). A new habit opens on Schedule with the cursor in its name. Rest day is on the Today tab; the list under the calendar can now change color too. -->
 <!-- v5.113.0 — Us: either of you can edit any timeline moment (text, date, add or remove photos); only its creator can delete it. Photos are saved one by one so two people editing don't overwrite each other. -->
 <!-- v5.112.1 — Us: a timeline moment can hold up to 9 photos (was 6). -->
 <!-- v5.112.0 — Fitness Day view on phones and iPads: tapping Reps, Weight, Distance, Min or Sec opens a pill-style number pad (docked at the bottom, the page behind stays tappable) instead of the keyboard. Done closes it; + Set adds a set and opens the pad on it (what Enter did). Chips: “Same as last set”, and −5 / +5 on weight. The + Set button under each exercise is bigger on touch. A per-device “Number pad: on / off” line sits under the exercises (or tap Keyboard on the pad). Desktop and mouse are unchanged. -->
@@ -612,6 +613,31 @@
   .habit-task-check:active { transform: scale(0.9); }
   .habit-selected-date-mobile { display: none; }
   /* ── SCHEDULE SELECTOR (habit checklist) ── */
+  /* v5.114.0 — expanded habit: colored header + Today / Schedule / Setup tabs */
+  .hp-head { border-radius: 12px; }
+  .hp-head .goal-name-input, .hp-head .goal-meta, .hp-head .mhc-name { color: inherit !important; }
+  .hp { display: flex; flex-direction: column; gap: 8px; padding: 8px; cursor: default; }
+  .hp-tabs { display: flex; gap: 3px; background: var(--neutral-bg); border-radius: 22px; padding: 3px; }
+  .hp-tab { flex: 1; min-height: 36px; border: none; border-radius: 18px; background: transparent; color: var(--ink-light); font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
+  .hp-tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px var(--shadow-md); }
+  .hp-pane { display: flex; flex-direction: column; gap: 8px; }
+  .hp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .hp-card.today { background: var(--accent-light); }
+  .hp-title { font: 600 13px 'Playfair Display', serif; color: var(--ink); }
+  .hp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; font: 600 12px 'DM Sans', sans-serif; color: var(--ink-light); }
+  .hp-pill { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-light); font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
+  .hp-pill.active { background: var(--accent); border-color: var(--accent); color: white; }
+  .hp .habit-schedule-btn { min-height: 36px; font-size: 12px; padding: 0 9px; }
+  .hp .habit-schedule-selector { flex: 1; flex-wrap: nowrap; }
+  .hp .habit-schedule-selector .habit-schedule-btn { flex: 1 1 auto; padding: 0 4px; font-size: 11.5px; }
+  :root[data-theme="dark"] .hp-tab.active { background: var(--tint); }
+  .hp input[type="date"] { min-height: 40px !important; border-radius: 10px !important; }
+  .hp-card.today .habit-qty-input { max-width: 100%; }
+  .hp .task-repeat-days { gap: 2px; flex-wrap: nowrap; }
+  .hp .task-repeat-day-btn { width: 27px; height: 30px; flex-shrink: 1; border-radius: 15px; }
+  .hp-color .goal-color-dot { width: 28px; height: 28px; }
+  .hp-delete { align-self: center; min-height: 40px; padding: 0 12px; background: none; border: none; color: var(--red); font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
+
   .habit-schedule-selector {
     display: flex; gap: 4px; flex-wrap: wrap; align-items: center;
   }
@@ -10259,13 +10285,13 @@ function HabitNameField({ value, onChange }) {
 }
 
 // Streak badge: 🔥N (days) or 🔥Nw plus "2/3" this-week progress for × per week habits
-function HabitStreakChip({ goal, streak, completions }) {
+function HabitStreakChip({ goal, streak, completions, color }) {
   const wp = habitWeekProgress(goal, completions, new Date());
   const weekly = !!(goal.freq && goal.freq.type === 'perWeek');
   return (
     <>
       {wp && <span title="Done this week" style={{marginRight:4}}>{wp.done}/{wp.n}</span>}
-      <span title={weekly ? 'Current streak (weeks)' : 'Current streak'} style={{color:'var(--gold)'}}>🔥{streak}{weekly ? 'w' : ''}</span>
+      <span title={weekly ? 'Current streak (weeks)' : 'Current streak'} style={{color: color || 'var(--gold)'}}>🔥{streak}{weekly ? 'w' : ''}</span>
     </>
   );
 }
@@ -10323,10 +10349,6 @@ function HabitFreqEditor({ goal, onChange, dayKey, completions }) {
   const type = (goal.freq && goal.freq.type) || 'daily';
   const days = (goal.freq && goal.freq.days) || [];
   const n = (goal.freq && goal.freq.n) || 3;
-  const restDates = goal.restDates || [];
-  const isRest = restDates.includes(dayKey);
-  const dayDate = parseLocal(dayKey);
-  const dayLabel = dayDate ? `${DAYS[dayDate.getDay()].slice(0,3)} ${fmtDisplay(dayDate)}` : dayKey;
   function pick(t) {
     setPend(null);
     if (t === 'daily') onChange({ freq: undefined, freqHistory: undefined });
@@ -10349,7 +10371,6 @@ function HabitFreqEditor({ goal, onChange, dayKey, completions }) {
   return (
     <div style={{display:'flex',flexDirection:'column',gap:6}} onClick={e=>e.stopPropagation()}>
       <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-        <span style={label}>How often:</span>
         <div className="habit-schedule-selector">
           {[['daily','Every day'],['days','Certain days'],['perWeek','× a week']].map(([val,lab]) => (
             <button key={val} className={`habit-schedule-btn ${type===val?'active':''}`}
@@ -10413,16 +10434,114 @@ function HabitFreqEditor({ goal, onChange, dayKey, completions }) {
           ))}
         </div>
       )}
-      {type !== 'perWeek' && (
-        <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-          <span style={label}>Rest day:</span>
-          <button className={`habit-schedule-btn ${isRest?'active':''}`}
-            onClick={e=>{
-              e.stopPropagation();
-              onChange({ restDates: isRest ? restDates.filter(d=>d!==dayKey) : [...restDates, dayKey].sort() });
-            }}>{isRest ? `✓ ${dayLabel} is a rest day` : `Make ${dayLabel} a rest day`}</button>
+    </div>
+  );
+}
+
+// v5.114.0 — the expanded part of a habit, shared by the sidebar and the list under the calendar.
+// All three tabs stay mounted (hidden with CSS) so an unsaved × a week target or an open item list survives switching.
+function habitInk(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#fff';
+  const [r, g, b] = [0, 2, 4].map(i => { const c = parseInt(m[1].slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.06 ? '#fff' : '#1d1a29';
+}
+function HabitRestDay({ goal, dayKey, onChange }) {
+  if (goal.freq && goal.freq.type === 'perWeek') return null;
+  const restDates = goal.restDates || [];
+  const isRest = restDates.includes(dayKey);
+  return (
+    <div className="hp-row">
+      <span>Rest day</span>
+      <button type="button" className={`hp-pill ${isRest ? 'active' : ''}`} aria-pressed={isRest}
+        onClick={() => onChange({ restDates: isRest ? restDates.filter(d => d !== dayKey) : [...restDates, dayKey].sort() })}>
+        {isRest ? '✓ Rest day' : 'Make rest day'}
+      </button>
+    </div>
+  );
+}
+function HabitPanel({ goal, initialTab, dayKey, completions, exercises, onChange, onDelete, getQty, setGoalQty, getItems, addQtyEntry, removeQtyEntry, updateQtyEntry, getNote, setGoalNote }) {
+  const [tab, setTab] = useState(initialTab || 'today');
+  const day = parseLocal(dayKey);
+  const dayName = day ? `${DAYS[day.getDay()].slice(0,3)}, ${MONTHS[day.getMonth()].slice(0,3)} ${day.getDate()}` : dayKey;
+  const mode = goal.qtyMode || 'qty';
+  const shown = goal.schedule === 'daily';
+  const pane = k => ({ className: 'hp-pane', style: tab === k ? undefined : { display: 'none' } });
+  return (
+    <div className="hp" onClick={e => e.stopPropagation()}>
+      <div className="hp-tabs" role="tablist">
+        {[['today','Today'],['schedule','Schedule'],['setup','Setup']].map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`hp-tab ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
+            {k === 'today' && dayKey !== habitTodayKey() ? 'Day' : label}
+          </button>
+        ))}
+      </div>
+
+      <div {...pane('today')}>
+        <div className="hp-card today">
+          <div className="hp-title">{dayKey === habitTodayKey() ? 'Today · ' : ''}{dayName}</div>
+          {getQty && (
+            <QtySection goal={goal} items={getItems(goal.id)} getQty={getQty} setGoalQty={setGoalQty}
+              addQtyEntry={addQtyEntry} removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry} />
+          )}
+          {getNote && (
+            <label style={{display:'flex',flexDirection:'column',gap:4}}>
+              <span style={{font:"600 12px 'DM Sans', sans-serif",color:'var(--ink-light)'}}>Notes</span>
+              <textarea rows={2} placeholder="Notes for this day…" value={getNote(goal.id)} onChange={e => setGoalNote(goal.id, e.target.value)}
+                style={{width:'100%',fontSize:13,fontFamily:"'DM Sans',sans-serif",border:'1px solid var(--border)',borderRadius:10,padding:'8px 10px',resize:'vertical',outline:'none',background:'var(--surface)',color:'var(--ink)',boxSizing:'border-box'}} />
+            </label>
+          )}
+          <HabitRestDay goal={goal} dayKey={dayKey} onChange={onChange} />
         </div>
-      )}
+      </div>
+
+      <div {...pane('schedule')}>
+        <div className="hp-card">
+          <div className="hp-title">How often</div>
+          <HabitFreqEditor goal={goal} dayKey={dayKey} completions={completions} onChange={onChange} />
+        </div>
+        <div className="hp-card">
+          <div className="hp-title">Where and when</div>
+          <div className="hp-row">
+            <span>Show in Weekly tab</span>
+            <button type="button" className={`hp-pill ${shown ? 'active' : ''}`} aria-pressed={shown}
+              onClick={() => onChange({ schedule: shown ? undefined : 'daily' })}>{shown ? '✓ Shown' : 'Show'}</button>
+          </div>
+          <HabitDatesEditor goal={goal} onChange={onChange} />
+        </div>
+      </div>
+
+      <div {...pane('setup')}>
+        {getQty && (
+          <div className="hp-card">
+            <div className="hp-title">Tracking</div>
+            <div className="hp-row">
+              <span>Multi-entry</span>
+              <button type="button" className={`hp-pill ${goal.multiEntry ? 'active' : ''}`} aria-pressed={!!goal.multiEntry}
+                title="Allow multiple line-item entries per day" onClick={() => onChange({ multiEntry: !goal.multiEntry })}>{goal.multiEntry ? 'On' : 'Off'}</button>
+            </div>
+            <div className="hp-row">
+              <span>Track as</span>
+              <span style={{display:'flex',gap:4}}>
+                {[['qty','Qty'],['$','$']].map(([v, label]) => (
+                  <button key={v} type="button" className={`hp-pill ${mode === v ? 'active' : ''}`} aria-pressed={mode === v}
+                    onClick={() => onChange({ qtyMode: v })}>{label}</button>
+                ))}
+              </span>
+            </div>
+          </div>
+        )}
+        <div className="hp-card">
+          <div className="hp-title">Look and links</div>
+          <div className="hp-row hp-color" style={{justifyContent:'flex-start'}}>
+            <span style={{width:80}}>Color</span>
+            <ColorPicker value={goal.color} onChange={c => onChange({ color: c })} />
+          </div>
+          {exercises && exercises.length > 0 && <HabitExerciseLinks goal={goal} exercises={exercises} onChange={onChange} />}
+        </div>
+        {onDelete && <button type="button" className="hp-delete" onClick={onDelete}>Delete habit</button>}
+      </div>
     </div>
   );
 }
@@ -10446,6 +10565,8 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
   const [filterGoal, setFilterGoal] = useState(null); // null = all
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [expandedGoals, setExpandedGoals] = useState({}); // {goalId: bool} for sidebar
+  const [newHabitId, setNewHabitId] = useState(null);    // v5.114.0: just added, waiting to be opened on Schedule
+  const [newTabId, setNewTabId] = useState(null);        // v5.114.0: sidebar row that opens on Schedule (daily view only)
   const [dragGoalId, setDragGoalId] = useState(null);
   const [dragOverGoalId, setDragOverGoalId] = useState(null);
   // Countdown state
@@ -10637,6 +10758,9 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
     // v5.81.0: new habits start today; jump to today so the new row is visible
     setGoals(g=>[...g, {id, name:'New Goal', color: GOAL_COLORS[g.length % GOAL_COLORS.length], startDate: fmt(today)}]);
     setSelectedDate(new Date(today));
+    // The list under the calendar opens it (that's where the cursor goes). Daily view has no list, so open it in the sidebar.
+    if (view === 'daily') { setNewTabId(id); setExpandedGoals(ex => ({ ...ex, [id]: true })); }
+    else setNewHabitId(id);
   }
   function updateGoal(id, patch) { setGoals(g=>g.map(x=>x.id===id?{...x,...patch}:x)); }
   function deleteGoal(id) {
@@ -10802,10 +10926,12 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
             onDrop={e=>{ e.preventDefault(); e.stopPropagation(); if(dragGoalId && dragGoalId!==goal.id) reorderGoals(dragGoalId, goal.id); setDragGoalId(null); setDragOverGoalId(null); }}
           >
             {/* Main row (v5.28.0: color stripe, name wraps, count + streak on a second line) */}
-            <div style={{display:'flex',alignItems:'stretch',gap:8,padding:'6px 8px 6px 0',cursor:'pointer'}}
+            <div className={isExpanded ? 'hp-head' : undefined}
+              style={{display:'flex',alignItems:'stretch',gap:8,padding:'6px 8px 6px 0',cursor:'pointer',
+                ...(isExpanded ? {background:goal.color, color:habitInk(goal.color), padding:'10px 8px 10px 2px'} : {})}}
               onClick={()=>setFilterGoal(filterGoal===goal.id?null:goal.id)}
               title={filterGoal===goal.id?'Click to show all goals':'Click to filter by this goal'}>
-              <div aria-hidden="true" style={{width:4,flexShrink:0,alignSelf:'stretch',background:goal.color,borderRadius:2,marginLeft:4}} />
+              <div aria-hidden="true" style={{width:4,flexShrink:0,alignSelf:'stretch',background:isExpanded?'transparent':goal.color,borderRadius:2,marginLeft:4}} />
               <div className={`goal-check ${isCompleted(goal.id,selectedDayKey)?'checked':''}`}
                 style={{color:hcText(goal.color),marginTop:1,opacity:onSelDay?1:0.3}}
                 title={onSelDay?undefined:'Outside this habit\'s dates'}
@@ -10815,83 +10941,21 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
                 <div className="goal-meta">
                   {countInView(goal.id)} {({daily:'today',weekly:'this week',monthly:'this month',yearly:'this year'})[view]||''}
                   <span style={{margin:'0 4px',opacity:0.6}}>·</span>
-                  <HabitStreakChip goal={goal} streak={calcStreak(goal.id)} completions={completions} />
+                  <HabitStreakChip goal={goal} streak={calcStreak(goal.id)} completions={completions} color={isExpanded ? habitInk(goal.color) : undefined} />
                 </div>
               </div>
               <button
-                style={{background:'none',border:'none',cursor:'pointer',fontSize:11,color:'var(--ink-faint)',padding:'0 4px',flexShrink:0,alignSelf:'flex-start',minHeight:24}}
-                onClick={e=>{e.stopPropagation();setExpandedGoals(ex=>({...ex,[goal.id]:!ex[goal.id]}));}}
-                title="Color, qty, notes and more">
+                style={{background:'none',border:'none',cursor:'pointer',fontSize:11,color:isExpanded?'inherit':'var(--ink-faint)',padding:'0 4px',flexShrink:0,alignSelf:'flex-start',minHeight:24}}
+                onClick={e=>{e.stopPropagation();setNewTabId(null);setExpandedGoals(ex=>({...ex,[goal.id]:!ex[goal.id]}));}}
+                title="Today, schedule and setup">
                 {isExpanded ? '▲' : '▼'}
               </button>
             </div>
-            {/* Expanded section */}
             {isExpanded && (
-              <div style={{padding:'4px 8px 8px 8px',display:'flex',flexDirection:'column',gap:6,borderTop:'1px solid var(--border)'}}
-                onClick={e=>e.stopPropagation()}>
-                {/* Color (moved here from the row in v5.28.0) */}
-                <div style={{display:'flex',alignItems:'center',gap:8}}>
-                  <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0}}>Color:</span>
-                  <ColorPicker value={goal.color} onChange={c=>{updateGoal(goal.id,{color:c});}} />
-                </div>
-                {/* Schedule */}
-                <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                  <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0}}>Weekly view:</span>
-                  <div className="habit-schedule-selector">
-                    <button className={`habit-schedule-btn ${goal.schedule==='daily'?'active':''}`} style={{minHeight:44,padding:'0 14px'}}
-                      aria-pressed={goal.schedule==='daily'}
-                      onClick={e=>{e.stopPropagation();updateGoal(goal.id,{schedule:goal.schedule==='daily'?undefined:'daily'});}}>
-                      {goal.schedule==='daily' ? '✓ Shown daily' : 'Show daily'}
-                    </button>
-                  </div>
-                </div>
-                {/* How often (every day / certain days / × a week) + rest day */}
-                <HabitFreqEditor goal={goal} dayKey={selectedDayKey} completions={completions} onChange={patch=>updateGoal(goal.id, patch)} />
-                {/* Start / end dates (v5.81.0) */}
-                <HabitDatesEditor goal={goal} onChange={patch=>updateGoal(goal.id, patch)} />
-                {/* Link to fitness exercise (collapsible, v5.27.0) */}
-                {fitnessExercises && fitnessExercises.length > 0 && (
-                  <HabitExerciseLinks goal={goal} exercises={fitnessExercises} onChange={patch=>updateGoal(goal.id, patch)} />
-                )}
-                {/* Multi-entry toggle */}
-                <div style={{display:'flex',alignItems:'center',gap:6}}>
-                  <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0}}>Multi-entry:</span>
-                  <button
-                    onClick={e=>{e.stopPropagation();updateGoal(goal.id,{multiEntry:!goal.multiEntry});}}
-                    style={{fontSize:10,fontFamily:"'DM Mono',monospace",fontWeight:700,padding:'1px 8px',borderRadius:10,border:'1px solid var(--border)',background:goal.multiEntry?'var(--accent)':'var(--cream)',color:goal.multiEntry?'white':'var(--ink-light)',cursor:'pointer',lineHeight:1.6}}
-                    title="Allow multiple line-item entries per day">
-                    {goal.multiEntry ? 'On' : 'Off'}
-                  </button>
-                  <button
-                    onClick={e=>{e.stopPropagation();updateGoal(goal.id,{qtyMode:(goal.qtyMode||'qty')==='qty'?'$':'qty'});}}
-                    style={{fontSize:10,fontFamily:"'DM Mono',monospace",fontWeight:700,padding:'1px 6px',borderRadius:10,border:'1px solid var(--border)',background:(goal.qtyMode||'qty')==='$'?'var(--gold)':'var(--cream)',color:(goal.qtyMode||'qty')==='$'?'white':'var(--ink-light)',cursor:'pointer',flexShrink:0,lineHeight:1.6}}
-                    title="Toggle between Qty and $ mode">
-                    {(goal.qtyMode||'qty')==='$' ? '$' : 'Qty'}
-                  </button>
-                </div>
-                <QtySection goal={goal} items={getQtyItems(goal.id)} getQty={getQty}
-                  setGoalQty={setGoalQty} addQtyEntry={addQtyEntry}
-                  removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry} />
-                <div style={{display:'flex',flexDirection:'column',gap:2}}>
-                  <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace"}}>Notes:</span>
-                  <textarea
-                    rows={2}
-                    style={{width:'100%',fontSize:12,fontFamily:"'DM Sans',sans-serif",border:'1px solid var(--border)',borderRadius:4,padding:'4px 6px',resize:'vertical',outline:'none',background:'var(--surface)',color:'var(--ink)',boxSizing:'border-box'}}
-                    placeholder="Notes for today…"
-                    value={getNote(goal.id)}
-                    onChange={e=>setGoalNote(goal.id, e.target.value)}
-                    onClick={e=>e.stopPropagation()}
-                  />
-                </div>
-                {/* Delete (moved here from the row in v5.28.0; undo is offered afterwards) */}
-                <div style={{display:'flex',justifyContent:'flex-end',paddingTop:4}}>
-                  <button onClick={e=>{e.stopPropagation();deleteGoal(goal.id);}}
-                    style={{background:'none',border:'1px solid #fca5a5',borderRadius:4,cursor:'pointer',fontSize:11,color:'#ef4444',
-                            padding:'4px 10px',minHeight:28,fontFamily:"'DM Sans',sans-serif",fontWeight:600}}>
-                    Delete habit
-                  </button>
-                </div>
-              </div>
+              <HabitPanel goal={goal} initialTab={newTabId===goal.id?'schedule':'today'} dayKey={selectedDayKey} completions={completions}
+                exercises={fitnessExercises} onChange={patch=>updateGoal(goal.id, patch)} onDelete={()=>deleteGoal(goal.id)}
+                getQty={getQty} setGoalQty={setGoalQty} getItems={getQtyItems} addQtyEntry={addQtyEntry}
+                removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry} getNote={getNote} setGoalNote={setGoalNote} />
             )}
           </div>
           );
@@ -10989,7 +11053,7 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
             getQty={getQty} setGoalQty={setGoalQty} getQtyItems={getQtyItems} addQtyEntry={addQtyEntry} removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry}
             getNote={getNote} setGoalNote={setGoalNote}
             countInView={countInView} calcStreak={calcStreak}
-            fitnessExercises={fitnessExercises} />
+            fitnessExercises={fitnessExercises} newHabitId={newHabitId} onNewHandled={()=>setNewHabitId(null)} />
         </>}
         {view==='weekly' && <>
           <WeeklyHabitView date={selectedDate} selected={selectedDate} goals={displayGoals} completions={completions} today={today} qty={qty} notes={notes} onDayClick={setSelectedDate} />
@@ -11004,7 +11068,7 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
             getQty={getQty} setGoalQty={setGoalQty} getQtyItems={getQtyItems} addQtyEntry={addQtyEntry} removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry}
             getNote={getNote} setGoalNote={setGoalNote}
             countInView={countInView} calcStreak={calcStreak}
-            fitnessExercises={fitnessExercises} />
+            fitnessExercises={fitnessExercises} newHabitId={newHabitId} onNewHandled={()=>setNewHabitId(null)} />
         </>}
         {view==='yearly' && <>
           <YearlyView date={selectedDate} selected={selectedDate} goals={displayGoals} completions={completions} today={today} onDayClick={setSelectedDate} />
@@ -11019,7 +11083,7 @@ function HabitTracker({ onGoToPlanner, onGoToMetrics, goals, setGoals, completio
             getQty={getQty} setGoalQty={setGoalQty} getQtyItems={getQtyItems} addQtyEntry={addQtyEntry} removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry}
             getNote={getNote} setGoalNote={setGoalNote}
             countInView={countInView} calcStreak={calcStreak}
-            fitnessExercises={fitnessExercises} />
+            fitnessExercises={fitnessExercises} newHabitId={newHabitId} onNewHandled={()=>setNewHabitId(null)} />
         </>}
         {view==='daily' && <DailyView date={selectedDate} goals={displayGoals} completions={completions}
           onToggle={(gid)=>toggleCompletion(gid,fmt(selectedDate))} />}
@@ -11088,7 +11152,7 @@ function QtySection({ goal, items, getQty, setGoalQty, addQtyEntry, removeQtyEnt
           value={getQty(goal.id)}
           onChange={e=>setGoalQty(goal.id, e.target.value)}
           onClick={e=>e.stopPropagation()}
-          style={{width:70}}
+          style={{width:110,minHeight:40,fontSize:16,borderRadius:10}}
         />
       </div>
     );
@@ -11105,7 +11169,7 @@ function QtySection({ goal, items, getQty, setGoalQty, addQtyEntry, removeQtyEnt
           title="Mode indicator">
           {isDollar ? '$' : 'Qty'}
         </button>
-        <span style={{fontFamily:"'DM Mono',monospace",fontSize:13,fontWeight:700,color:'var(--ink)',minWidth:40}}>
+        <span style={{fontFamily:"'DM Mono',monospace",fontSize:24,fontWeight:700,color:'var(--ink)',minWidth:40}}>
           {displayTotal || '—'}
         </span>
         {items.length > 0 && (
@@ -11152,27 +11216,37 @@ function QtySection({ goal, items, getQty, setGoalQty, addQtyEntry, removeQtyEnt
           onChange={e=>setAddAmount(e.target.value)}
           placeholder={prefix+'0'}
           onKeyDown={e=>{if(e.key==='Enter')commitAdd();}}
-          style={{width:60,fontSize:11,fontFamily:"'DM Mono',monospace",border:'1px solid var(--border)',borderRadius:3,padding:'2px 4px',background:'var(--surface)',color:'var(--ink)',outline:'none'}}
+          style={{width:58,minHeight:40,boxSizing:'border-box',fontSize:13,fontFamily:"'DM Mono',monospace",border:'1px solid var(--border)',borderRadius:10,padding:'2px 8px',background:'var(--surface)',color:'var(--ink)',outline:'none'}}
         />
         <input type="text" value={addNote} onChange={e=>setAddNote(e.target.value)}
-          placeholder="note (optional)"
+          placeholder="note"
           onKeyDown={e=>{if(e.key==='Enter')commitAdd();}}
-          style={{flex:1,fontSize:11,fontFamily:"'DM Sans',sans-serif",border:'1px solid var(--border)',borderRadius:3,padding:'2px 4px',background:'var(--surface)',color:'var(--ink)',outline:'none',minWidth:0}}
+          style={{flex:1,minHeight:40,boxSizing:'border-box',fontSize:13,fontFamily:"'DM Sans',sans-serif",border:'1px solid var(--border)',borderRadius:10,padding:'2px 8px',background:'var(--surface)',color:'var(--ink)',outline:'none',minWidth:0}}
         />
         <button onClick={e=>{e.stopPropagation();commitAdd();}}
-          style={{fontSize:13,background:'var(--accent)',color:'white',border:'none',borderRadius:4,padding:'2px 8px',cursor:'pointer',fontWeight:700,flexShrink:0,lineHeight:1.5}}
+          style={{fontSize:18,background:'var(--accent)',color:'white',border:'none',borderRadius:20,width:40,height:40,cursor:'pointer',fontWeight:700,flexShrink:0,lineHeight:1}}
           title="Add entry">+</button>
       </div>
     </div>
   );
 }
 
-function HabitChecklist({ date, goals, completions, onToggle, onAdd, onDelete, onRename, onReorder, onGoToMetrics, getMetric, setMetric, getQty, setGoalQty, getQtyItems, addQtyEntry, removeQtyEntry, updateQtyEntry, getNote, setGoalNote, countInView, calcStreak, fitnessExercises }) {
+function HabitChecklist({ date, goals, completions, onToggle, onAdd, onDelete, onRename, onReorder, onGoToMetrics, getMetric, setMetric, getQty, setGoalQty, getQtyItems, addQtyEntry, removeQtyEntry, updateQtyEntry, getNote, setGoalNote, countInView, calcStreak, fitnessExercises, newHabitId, onNewHandled }) {
   const dk = fmt(date);
   const [confirmId, setConfirmId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [expandedGoals, setExpandedGoals] = useState({});
   const editRef = useRef();
+  const [newTabId, setNewTabId] = useState(null);
+
+  // v5.114.0: a habit just added opens on its Schedule tab, with the cursor in its name
+  useEffect(() => {
+    if (!newHabitId || !goals.some(g => g.id === newHabitId)) return;
+    setNewTabId(newHabitId);
+    setExpandedGoals(ex => ({ ...ex, [newHabitId]: true }));
+    setEditingId(newHabitId);
+    onNewHandled && onNewHandled();
+  }, [newHabitId, goals.length]);
 
   // Auto-focus when a new goal is added (it will be the last one with empty name)
   useEffect(() => {
@@ -11287,26 +11361,29 @@ function HabitChecklist({ date, goals, completions, onToggle, onAdd, onDelete, o
           const confirming = confirmId === g.id;
           const editing = editingId === g.id;
           const isExpanded = !!expandedGoals[g.id];
+          const ink = isExpanded ? habitInk(g.color) : null;   // v5.114.0 colored header
           return (
             <div key={g.id}
               data-goal-id={g.id}
               className={`monthly-habit-check-row ${done?'done':''}`}
-              style={{borderLeft:`3px solid ${g.color}`, flexDirection:'column', alignItems:'stretch', padding:0}}
+              style={{borderLeft:`3px solid ${g.color}`, flexDirection:'column', alignItems:'stretch', padding:0, gap:0, ...(isExpanded ? {opacity:1, background:'var(--paper)', borderRadius:12} : {})}}
               onMouseLeave={()=>setConfirmId(null)}>
               {/* Main row */}
-              <div style={{display:'flex',alignItems:'center',padding:'6px 6px',gap:6}}>
+              <div className={isExpanded ? 'hp-head' : undefined}
+                style={{display:'flex',alignItems:'center',padding:'6px 6px',gap:6,
+                  ...(isExpanded ? {background:g.color, color:ink, padding:'10px 8px'} : {})}}>
                 {/* Touch drag handle */}
                 {onReorder && (
                   <span
-                    style={{fontSize:13,color:'var(--border)',cursor:'grab',flexShrink:0,userSelect:'none'}}
+                    style={{fontSize:13,color:ink||'var(--border)',cursor:'grab',flexShrink:0,userSelect:'none'}}
                     onTouchStart={e=>onHandleTouchStart(e,g.id)}
                     onTouchEnd={onHandleTouchEnd}
                     title="Drag to reorder">⣿</span>
                 )}
                 <div className="mhc-check"
-                  style={{background: done ? g.color : 'transparent', borderColor: g.color}}
+                  style={{background: done ? g.color : 'transparent', borderColor: ink || g.color}}
                   onClick={()=>{if(!editing){setConfirmId(null);onToggle(g.id,dk);}}}>
-                  {done && <span style={{color:'white',fontSize:11,lineHeight:1}}>✓</span>}
+                  {done && <span style={{color:ink||'white',fontSize:11,lineHeight:1}}>✓</span>}
                 </div>
                 {editing ? (
                   <input
@@ -11318,42 +11395,42 @@ function HabitChecklist({ date, goals, completions, onToggle, onAdd, onDelete, o
                     onKeyDown={e=>{if(e.key==='Enter'||e.key==='Escape')setEditingId(null);}}
                     onClick={e=>e.stopPropagation()}
                     style={{
-                      color:'var(--ink)', border:'none', borderBottom:'1px solid var(--accent)',
+                      color:ink||'var(--ink)', border:'none', borderBottom:'1px solid '+(ink||'var(--accent)'),
                       background:'transparent', outline:'none', flex:1, padding:'1px 0',
                       fontFamily:"'DM Sans',sans-serif", fontSize:13, fontWeight:500,
                     }}
                   />
                 ) : (
                   <span className="mhc-name"
-                    style={{color: done ? hcText(g.color) : 'var(--ink)', flex:1}}>
+                    style={{color: ink || (done ? hcText(g.color) : 'var(--ink)'), flex:1}}>
                     {g.name}
                   </span>
                 )}
                 {/* Edit button — always visible, no long-press needed */}
                 {!editing && (
                   <button
-                    style={{background:'none',border:'none',cursor:'pointer',fontSize:13,color:'var(--ink-faint)',padding:'0 3px',flexShrink:0}}
+                    style={{background:'none',border:'none',cursor:'pointer',fontSize:13,color:ink||'var(--ink-faint)',padding:'0 3px',flexShrink:0}}
                     onClick={e=>{e.stopPropagation();setEditingId(g.id);}}
                     title="Edit name">✏️</button>
                 )}
                 {/* Count + streak */}
                 {countInView && calcStreak && (
-                  <span style={{fontSize:10,color:'var(--ink-light)',fontFamily:"'DM Mono',monospace",flexShrink:0,whiteSpace:'nowrap'}}>
+                  <span style={{fontSize:10,color:ink||'var(--ink-light)',fontFamily:"'DM Mono',monospace",flexShrink:0,whiteSpace:'nowrap'}}>
                     {countInView(g.id)}
                     <span style={{margin:'0 2px',opacity:0.6}}>·</span>
-                    <HabitStreakChip goal={g} streak={calcStreak(g.id)} completions={completions} />
+                    <HabitStreakChip goal={g} streak={calcStreak(g.id)} completions={completions} color={ink||undefined} />
                   </span>
                 )}
                 {/* Expand toggle */}
                 <button
-                  style={{background:'none',border:'none',cursor:'pointer',fontSize:16,color:'var(--ink-faint)',padding:'4px 6px',flexShrink:0,lineHeight:1}}
-                  onClick={e=>{e.stopPropagation();setExpandedGoals(ex=>({...ex,[g.id]:!ex[g.id]}));}}
-                  title="Qty & notes">
+                  style={{background:'none',border:'none',cursor:'pointer',fontSize:16,color:ink||'var(--ink-faint)',padding:'4px 6px',flexShrink:0,lineHeight:1}}
+                  onClick={e=>{e.stopPropagation();setNewTabId(null);setExpandedGoals(ex=>({...ex,[g.id]:!ex[g.id]}));}}
+                  title="Today, schedule and setup">
                   {isExpanded ? '▲' : '▼'}
                 </button>
                 <button onClick={e=>handleDelete(e,g.id)} style={{
                   background: confirming ? '#ef4444' : 'none', border:'none',
-                  color: confirming ? 'white' : 'var(--ink-faint)',
+                  color: confirming ? 'white' : (ink||'var(--ink-faint)'),
                   fontSize: confirming ? 11 : 14,
                   padding: confirming ? '2px 6px' : '0 2px',
                   borderRadius: confirming ? 4 : 0,
@@ -11363,68 +11440,11 @@ function HabitChecklist({ date, goals, completions, onToggle, onAdd, onDelete, o
                   {confirming ? 'Delete?' : '✕'}
                 </button>
               </div>
-              {/* Expanded section */}
-              {isExpanded && (
-                <div style={{padding:'4px 12px 10px',display:'flex',flexDirection:'column',gap:6,borderTop:'1px solid var(--border)'}}
-                  onClick={e=>e.stopPropagation()}>
-                  {/* Schedule */}
-                  {onRename && (
-                    <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                      <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0}}>Weekly view:</span>
-                      <div className="habit-schedule-selector">
-                        <button className={`habit-schedule-btn ${g.schedule==='daily'?'active':''}`} style={{minHeight:44,padding:'0 14px'}}
-                          aria-pressed={g.schedule==='daily'}
-                          onClick={e=>{e.stopPropagation();onRename(g.id,{schedule:g.schedule==='daily'?undefined:'daily'});}}>
-                          {g.schedule==='daily' ? '✓ Shown daily' : 'Show daily'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                  {onRename && (
-                    <HabitFreqEditor goal={g} dayKey={fmt(date)} completions={completions} onChange={patch=>onRename(g.id, patch)} />
-                  )}
-                  {onRename && (
-                    <HabitDatesEditor goal={g} onChange={patch=>onRename(g.id, patch)} />
-                  )}
-                  {onRename && fitnessExercises && fitnessExercises.length > 0 && (
-                    <HabitExerciseLinks goal={g} exercises={fitnessExercises} onChange={patch=>onRename(g.id, patch)} />
-                  )}
-                  {getQty && (
-                    <>
-                      {onRename && (
-                        <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-                          <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0}}>Multi-entry:</span>
-                          <button
-                            onClick={e=>{e.stopPropagation();onRename(g.id,{multiEntry:!g.multiEntry});}}
-                            style={{fontSize:10,fontFamily:"'DM Mono',monospace",fontWeight:700,padding:'1px 8px',borderRadius:10,border:'1px solid var(--border)',background:g.multiEntry?'var(--accent)':'var(--cream)',color:g.multiEntry?'white':'var(--ink-light)',cursor:'pointer',lineHeight:1.6}}
-                            title="Allow multiple line-item entries per day">
-                            {g.multiEntry ? 'On' : 'Off'}
-                          </button>
-                          <button
-                            onClick={e=>{e.stopPropagation();onRename(g.id,{qtyMode:(g.qtyMode||'qty')==='qty'?'$':'qty'});}}
-                            style={{fontSize:10,fontFamily:"'DM Mono',monospace",fontWeight:700,padding:'1px 6px',borderRadius:10,border:'1px solid var(--border)',background:(g.qtyMode||'qty')==='$'?'var(--gold)':'var(--cream)',color:(g.qtyMode||'qty')==='$'?'white':'var(--ink-light)',cursor:'pointer',flexShrink:0,lineHeight:1.6}}
-                            title="Toggle between Qty and $ mode">
-                            {(g.qtyMode||'qty')==='$' ? '$' : 'Qty'}
-                          </button>
-                        </div>
-                      )}
-                      <QtySection goal={g} items={getQtyItems ? getQtyItems(g.id) : normalizeQty(getQty(g.id))}
-                        getQty={getQty} setGoalQty={setGoalQty}
-                        addQtyEntry={addQtyEntry} removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry} />
-                    </>
-                  )}
-                  {getNote && (
-                    <div style={{display:'flex',flexDirection:'column',gap:2}}>
-                      <span style={{fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace"}}>Notes:</span>
-                      <textarea rows={2}
-                        style={{width:'100%',fontSize:13,fontFamily:"'DM Sans',sans-serif",border:'1px solid var(--border)',borderRadius:4,padding:'4px 6px',resize:'vertical',outline:'none',background:'var(--surface)',color:'var(--ink)',boxSizing:'border-box'}}
-                        placeholder="Notes for today…"
-                        value={getNote(g.id)}
-                        onChange={e=>setGoalNote(g.id, e.target.value)}
-                      />
-                    </div>
-                  )}
-                </div>
+              {isExpanded && onRename && (
+                <HabitPanel goal={g} initialTab={newTabId===g.id?'schedule':'today'} dayKey={dk} completions={completions}
+                  exercises={fitnessExercises} onChange={patch=>onRename(g.id, patch)}
+                  getQty={getQty} setGoalQty={setGoalQty} getItems={getQtyItems || (id => normalizeQty(getQty(id)))} addQtyEntry={addQtyEntry}
+                  removeQtyEntry={removeQtyEntry} updateQtyEntry={updateQtyEntry} getNote={getNote} setGoalNote={setGoalNote} />
               )}
             </div>
           );
@@ -11439,11 +11459,11 @@ function HabitDatesEditor({ goal, onChange }) {
   const todayKey = habitTodayKey();
   const ended = habitEnded(goal, todayKey);
   const upcoming = habitUpcoming(goal, todayKey);
-  const lbl = {fontSize:10,color:'var(--ink-faint)',fontFamily:"'DM Mono',monospace",flexShrink:0};
+  const lbl = {fontSize:12,fontWeight:600,color:'var(--ink-light)',fontFamily:"'DM Sans',sans-serif",flexShrink:0};
   const inp = {fontSize:12,border:'1px solid var(--border)',borderRadius:4,padding:'3px 5px',background:'var(--surface)',color:'var(--ink)',
     fontFamily:"'DM Sans',sans-serif",minHeight:32,boxSizing:'border-box'};
-  const btn = {background:'none',border:'1px solid var(--border)',borderRadius:4,cursor:'pointer',fontSize:11,color:'var(--ink-light)',
-    padding:'4px 10px',minHeight:32,fontFamily:"'DM Sans',sans-serif",fontWeight:600};
+  const btn = {background:'none',border:'1px solid var(--border)',borderRadius:18,cursor:'pointer',fontSize:12,color:'var(--ink-light)',
+    padding:'4px 14px',minHeight:36,fontFamily:"'DM Sans',sans-serif",fontWeight:600};
   function setStart(v) { if (v && goal.endDate && v > goal.endDate) return; onChange({ startDate: v || undefined }); }
   function setEnd(v) { if (v && goal.startDate && v < goal.startDate) return; onChange({ endDate: v || undefined }); }
   function endToday() {
@@ -11454,12 +11474,12 @@ function HabitDatesEditor({ goal, onChange }) {
   return (
     <div style={{display:'flex',flexDirection:'column',gap:5}} onClick={e=>e.stopPropagation()}>
       <div style={{display:'flex',alignItems:'center',gap:6}}>
-        <span style={{...lbl,width:38}}>Start:</span>
+        <span style={{...lbl,width:38}}>Start</span>
         <input type="date" aria-label="Habit start date" style={{...inp,flex:1,minWidth:0}} value={goal.startDate||''} max={goal.endDate||undefined}
           onChange={e=>setStart(e.target.value)} />
       </div>
       <div style={{display:'flex',alignItems:'center',gap:6}}>
-        <span style={{...lbl,width:38}}>End:</span>
+        <span style={{...lbl,width:38}}>End</span>
         <input type="date" aria-label="Habit end date" style={{...inp,flex:1,minWidth:0}} value={goal.endDate||''} min={goal.startDate||undefined}
           onChange={e=>setEnd(e.target.value)} />
       </div>
@@ -16641,7 +16661,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.113.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.114.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
