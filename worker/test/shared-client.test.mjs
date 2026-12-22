@@ -149,3 +149,33 @@ test('timeline moments: one doc per moment, edits and deletes propagate', async 
     assert.equal(d.Shared.get('relMoments', 'm1').note, 'Hike at sunrise, then pancakes');
   }
 });
+
+test('timeline moments: both people can change photos and text; a deleted moment stays deleted', async () => {
+  const env = makeEnv();
+  const z = await device(env, 'zach@example.com');
+  const f = await device(env, 'fam@example.com');
+  z.Shared.start(); f.Shared.start(); await settle(z, f);
+  f.Shared.set('relMoments', 'm1', [], { id: 'm1', date: '2026-11-10', note: 'Hike', by: 'fam@example.com', createdAt: 1, photo: 'p_old' });
+  await f.Shared.flush(); await z.Shared.pull();
+  // Both add photos before seeing each other's change; Zach also edits her text.
+  z.Shared.changePhotos('m1', { add: ['p_z1'] }); z.Shared.changePhotos('m1', { add: ['p_z2'] });
+  z.Shared.set('relMoments', 'm1', ['note'], 'Sunrise hike');
+  f.Shared.changePhotos('m1', { add: ['p_f1'] });
+  await f.Shared.flush(); await z.Shared.flush(); await f.Shared.pull();
+  for (const d of [z, f]) {
+    const m = d.Shared.get('relMoments', 'm1');
+    assert.deepEqual(m.photos, ['p_old', 'p_f1', 'p_z1', 'p_z2']);
+    assert.equal(m.photo, undefined);
+    assert.equal(m.note, 'Sunrise hike');
+  }
+  z.Shared.changePhotos('m1', { remove: ['p_old'] });
+  await z.Shared.flush(); await f.Shared.pull();
+  assert.deepEqual(f.Shared.get('relMoments', 'm1').photos, ['p_f1', 'p_z1', 'p_z2']);
+  // She deletes it while his edit is still waiting to be sent.
+  z.Shared.changePhotos('m1', { add: ['p_late'] });
+  z.Shared.set('relMoments', 'm1', ['note'], 'late edit');
+  f.Shared.remove('relMoments', 'm1');
+  await f.Shared.flush(); await z.Shared.flush(); await f.Shared.pull(); await z.Shared.pull();
+  for (const d of [z, f]) assert.equal(d.Shared.get('relMoments', 'm1'), null);
+  assert.equal(z.Shared.ops.length, 0);
+});

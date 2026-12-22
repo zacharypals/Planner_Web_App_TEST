@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.112.1 -->
+<!-- LP Planner v5.113.0 -->
+<!-- v5.113.0 — Us: either of you can edit any timeline moment (text, date, add or remove photos); only its creator can delete it. Photos are saved one by one so two people editing don't overwrite each other. -->
 <!-- v5.112.1 — Us: a timeline moment can hold up to 9 photos (was 6). -->
 <!-- v5.112.0 — Fitness Day view on phones and iPads: tapping Reps, Weight, Distance, Min or Sec opens a pill-style number pad (docked at the bottom, the page behind stays tappable) instead of the keyboard. Done closes it; + Set adds a set and opens the pad on it (what Enter did). Chips: “Same as last set”, and −5 / +5 on weight. The + Set button under each exercise is bigger on touch. A per-device “Number pad: on / off” line sits under the exercises (or tap Keyboard on the pad). Desktop and mouse are unchanged. -->
 <!-- v5.111.0 — Fitness goals can count more than one exercise: open a goal in Fitness › Goals and use “Also counts” to add exercises (e.g. Burpees toward the push-up goal). The goal's progress, pace and monthly breakdown include them, new periods / new targets keep them, and the name shows “Push-Ups + Burpees”. Stored as an optional alsoExerciseIds list on the goal, so older copies of the app simply ignore it. -->
@@ -6281,6 +6282,15 @@ const Sync = {
 function shApply(doc, op) {
   if (op.del) return null;
   if (!op.path.length) return op.val === undefined ? null : op.val;
+  // v5.113.0 — a moment deleted by its creator stays deleted, even if your partner had an edit waiting.
+  if (op.c === 'relMoments' && !doc) return null;
+  // v5.113.0 — add / remove single photos, so two people changing the same moment don't overwrite each other.
+  if (op.photos) {
+    const have = Array.isArray(doc.photos) ? doc.photos : (doc.photo ? [doc.photo] : []);
+    const { add = [], remove = [] } = op.photos;
+    const { photo, ...rest } = doc;
+    return { ...rest, photos: [...have.filter(x => x && !remove.includes(x) && !add.includes(x)), ...add] };
+  }
   const root = (doc && typeof doc === 'object' && !Array.isArray(doc)) ? { ...doc } : {};
   let cur = root;
   for (let k = 0; k < op.path.length - 1; k++) {
@@ -6333,11 +6343,12 @@ const Shared = {
   // Set one field of a shared document (path = [] replaces the whole document; val undefined removes the field).
   set(c, i, path, val) { this.push({ c, i, path, val }); },
   remove(c, i) { this.push({ c, i, path: [], del: true }); },
+  changePhotos(i, photos) { this.push({ c: 'relMoments', i, path: ['_photos'], photos }); },
   push(op) {
     op.s = ++this.seq;
     const key = JSON.stringify([op.c, op.i, op.path]);
     // Collapse earlier unsent edits of the same field (never one that is being sent right now).
-    if (!op.del) this.ops = this.ops.filter(o => !(o.s > this.inflight && !o.del && JSON.stringify([o.c, o.i, o.path]) === key));
+    if (!op.del && !op.photos) this.ops = this.ops.filter(o => !(o.s > this.inflight && !o.del && !o.photos && JSON.stringify([o.c, o.i, o.path]) === key));
     this.ops.push(op);
     this.rebuild(op.c, op.i);
     this.persist();
@@ -16630,7 +16641,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.112.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.113.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -17289,7 +17300,7 @@ function UsView({ sh, me, myName, onBack }) {
     sh.set('relMoments', id, [], doc);
     setMNote('');
   }
-  // Editing your own moment: add more photos (up to the cap) or remove one.
+  // Editing a moment (yours or your partner's): add more photos (up to the cap) or remove one.
   async function addPhotosTo(m, files) {
     if (!files || !files.length) return;
     const have = usMomentPhotos(m);
@@ -17298,17 +17309,13 @@ function UsView({ sh, me, myName, onBack }) {
     const added = [];
     try { for (const p of got) added.push(await usUploadPhoto(p)); }
     catch (e) { setMErr((e && e.message) || 'Photo upload failed'); }
-    if (added.length) {
-      sh.set('relMoments', m.id, ['photos'], [...have, ...added]);
-      if (m.photo) sh.set('relMoments', m.id, ['photo'], undefined);
-    }
+    if (added.length) sh.changePhotos(m.id, { add: added });
     setMBusy(false);
   }
   function removePhotoFrom(m, pid) {
-    if (!window.confirm('Remove this photo?')) return;
+    if (!window.confirm('Remove this photo? It is removed for both of you.')) return;
     usPhotoApi(pid, { method: 'DELETE' }).catch(() => {});
-    sh.set('relMoments', m.id, ['photos'], usMomentPhotos(m).filter(x => x !== pid));
-    if (m.photo) sh.set('relMoments', m.id, ['photo'], undefined);
+    sh.changePhotos(m.id, { remove: [pid] });
   }
   function removeMoment(m) {
     if (!window.confirm('Delete this moment?')) return;
@@ -17364,7 +17371,7 @@ function UsView({ sh, me, myName, onBack }) {
               </React.Fragment>
             );
           }
-          const m = it.m, mine = m.by === me, editing = editId === m.id && mine;
+          const m = it.m, mine = m.by === me, editing = editId === m.id;
           return (
             <React.Fragment key={'m' + it.key}>{head}
               <div className={`ci-card us-moment ${newKeys.has('m' + it.key) ? 'us-isnew' : ''}`}>
@@ -17398,12 +17405,10 @@ function UsView({ sh, me, myName, onBack }) {
                   </label>
                 )}
                 {editing && mErr && <div className="ci-hint us-err">{mErr}</div>}
-                {mine && (
-                  <div className="us-moment-btns">
-                    <button type="button" className="ci-link" onClick={() => setEditId(editing ? null : m.id)}>{editing ? 'Done' : 'Edit'}</button>
-                    <button type="button" className="ci-link" onClick={() => removeMoment(m)}>Delete</button>
-                  </div>
-                )}
+                <div className="us-moment-btns">
+                  <button type="button" className="ci-link" onClick={() => setEditId(editing ? null : m.id)}>{editing ? 'Done' : 'Edit'}</button>
+                  {mine && <button type="button" className="ci-link" onClick={() => removeMoment(m)}>Delete</button>}
+                </div>
               </div>
             </React.Fragment>
           );
