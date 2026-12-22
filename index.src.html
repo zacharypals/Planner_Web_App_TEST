@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.112.0 -->
+<!-- LP Planner v5.112.1 -->
+<!-- v5.112.1 — Us: a timeline moment can hold up to 9 photos (was 6). -->
 <!-- v5.112.0 — Fitness Day view on phones and iPads: tapping Reps, Weight, Distance, Min or Sec opens a pill-style number pad (docked at the bottom, the page behind stays tappable) instead of the keyboard. Done closes it; + Set adds a set and opens the pad on it (what Enter did). Chips: “Same as last set”, and −5 / +5 on weight. The + Set button under each exercise is bigger on touch. A per-device “Number pad: on / off” line sits under the exercises (or tap Keyboard on the pad). Desktop and mouse are unchanged. -->
 <!-- v5.111.0 — Fitness goals can count more than one exercise: open a goal in Fitness › Goals and use “Also counts” to add exercises (e.g. Burpees toward the push-up goal). The goal's progress, pace and monthly breakdown include them, new periods / new targets keep them, and the name shows “Push-Ups + Burpees”. Stored as an optional alsoExerciseIds list on the goal, so older copies of the app simply ignore it. -->
 <!-- v5.110.1 — Fitness Day view: drag-to-reorder works with the mouse again (pointer events for mouse, touch and pen, no HTML5 drag/drop); the drop line shows where the exercise will land; the list scrolls when dragging near its top or bottom. -->
@@ -16629,7 +16630,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.112.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.112.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -17105,7 +17106,7 @@ async function usShrinkPhoto(file) {
   if (bmp.close) bmp.close();
   return { full, thumb };
 }
-const US_MAX_PHOTOS = 6;   // v5.97.0 photos per moment
+const US_MAX_PHOTOS = 9;   // v5.112.1 photos per moment (was 6 from v5.97.0)
 // A moment's photo ids: `photos` (v5.97.0+) or the single `photo` older moments carry.
 function usMomentPhotos(m) {
   if (Array.isArray(m && m.photos)) return m.photos.filter(Boolean);
