@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.114.0 -->
+<!-- LP Planner v5.115.0 -->
+<!-- v5.115.0 — Fitness Day view: done sets fold into one bar (tap a line to edit), the next set has a large Done button, ⋯ holds note and delete, and + Set copies the last set. -->
 <!-- v5.114.0 — Habits: an expanded habit has a colored header and Today / Schedule / Setup tabs (sidebar and list under the calendar). A new habit opens on Schedule with the cursor in its name. Rest day is on the Today tab; the list under the calendar can now change color too. -->
 <!-- v5.113.0 — Us: either of you can edit any timeline moment (text, date, add or remove photos); only its creator can delete it. Photos are saved one by one so two people editing don't overwrite each other. -->
 <!-- v5.112.1 — Us: a timeline moment can hold up to 9 photos (was 6). -->
@@ -729,26 +730,50 @@
     font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-faint);
     white-space: nowrap;
   }
-  /* Set rows */
-  .set-row {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-    padding: 4px 0; border-bottom: 1px solid rgba(0,0,0,0.04);
-  }
-  .set-row:last-child { border-bottom: none; }
-  .set-row.done { opacity: 0.55; }
-  .set-row-main { display: flex; align-items: center; gap: 6px; width: 100%; }
-  .set-note-input {
-    width: 100%; font-family: 'DM Sans', sans-serif; font-size: 11px;
-    border: none; border-top: 1px solid rgba(0,0,0,0.05); border-radius: 0;
-    padding: 2px 4px 3px 26px; background: transparent; color: var(--ink-light);
-    outline: none; margin-top: 0;
-  }
-  .set-note-input::placeholder { color: var(--ink-faint); font-style: italic; }
-  .set-note-input:focus { background: rgba(106,80,167,0.04); }
-  .set-num {
-    font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-faint);
-    width: 18px; flex-shrink: 0; text-align: right;
-  }
+  /* v5.115.0 — Day view sets: done sets fold into one bar; unfinished sets sit below it */
+  .fs-progress { height: 4px; background: var(--neutral-bg); }
+  .fs-progress > div { height: 4px; background: var(--accent); transition: width 0.2s; }
+  .fs-body { display: flex; flex-direction: column; gap: 8px; }
+  .exercise-block.fs-body { padding: 10px; }
+  .fs-fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--accent-light); color: var(--ink); cursor: pointer; text-align: left; font-family: 'DM Sans', sans-serif; }
+  .fs-fold-ck { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .fs-fold-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .fs-fold-txt b { font-size: 14px; }
+  .fs-fold-txt span { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-light); }
+  .fs-fold-act { font-size: 13px; font-weight: 700; color: var(--accent); }
+  .fs-list { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+  .fs-done + .fs-done { border-top: 1px solid var(--border); }
+  .fs-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 12px; border: none; background: none; color: var(--ink); cursor: pointer; text-align: left; font-family: 'DM Sans', sans-serif; }
+  .fs-line-val { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .fs-line-note { flex: 1; min-width: 0; font-size: 12px; font-style: italic; color: var(--ink-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs-line-time { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--ink-light); white-space: nowrap; }
+  .fs-done.open { background: var(--cream); }
+  .fs-edit { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 12px; }
+  .fs-row { display: flex; flex-direction: column; gap: 6px; padding: 5px 7px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+  .fs-row.next { border: 2px solid var(--accent); padding: 6px; background: var(--cream); }
+  .fs-main { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .fs-num { width: 14px; flex-shrink: 0; text-align: right; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-light); }
+  .fs-unit { flex-shrink: 0; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--ink-light); }
+  .fs-main .set-input, .fs-edit .fs-main .set-input { height: 38px; font-size: 16px; font-weight: 600; border-radius: 10px; box-sizing: border-box; }
+  .fs-row.next .set-input, .fs-edit .set-input { height: 44px; }
+  .fs-main .fs-reps { width: 62px; }
+  .fs-main .fs-weight { width: 76px; }
+  .fs-main .fs-cardio { flex: 3 1 0; width: 0; min-width: 0; max-width: 68px; padding-left: 1px; padding-right: 1px; }
+  .fs-main .fs-cardio.fs-dist { flex-grow: 4; max-width: 80px; }
+  .fs-main input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  .fs-main input[type=number]::-webkit-inner-spin-button, .fs-main input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .fs-space { flex: 1; }
+  .fs-more { width: 32px; height: 44px; flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: 18px; color: var(--ink-light); }
+  .fs-check { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; font-size: 15px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
+  .fs-row.next .fs-check { width: 62px; background: var(--accent); color: var(--surface); font-size: 14px; }
+  .fs-pace { padding-left: 20px; font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 700; color: var(--gold); }
+  .fs-note { width: 100%; box-sizing: border-box; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none; }
+  .fs-note:focus { border-color: var(--accent); }
+  .fs-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  .fs-pill { min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; font-size: 13px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
+  .fs-pill.grow { flex: 1; }
+  .fs-pill.danger { background: var(--red-light); color: var(--red); border-color: var(--red-light); }
+  .fs-add { min-height: 44px; border-radius: 999px; border: 1px dashed var(--accent); background: none; color: var(--accent); cursor: pointer; font-size: 14px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
   .set-input {
     width: 52px; font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 600;
     border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -775,38 +800,12 @@
   .fp-foot { display: flex; align-items: center; gap: 10px; }
   .fp-foot > :first-child { margin-right: auto; }
   .fp-toggle { display: block; margin: 6px auto 0; background: none; border: none; color: var(--ink-faint); font-size: 11px; font-family: 'DM Mono',monospace; cursor: pointer; padding: 10px; }
-  .set-label {
-    font-family: 'DM Mono', monospace; font-size: 9px; color: var(--ink-faint);
-    flex-shrink: 0;
-  }
-  .set-check {
-    width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink-faint);
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; flex-shrink: 0; transition: all 0.12s; margin-left: 10px;
-    background: var(--surface);
-  }
-  /* v4.5.2: delete ✕ sits alone at the far right, away from the check */
-  .set-del-btn { margin-left: auto; background: none; border: none; cursor: pointer; font-size: 11px; color: var(--ink-faint); opacity: 0.35; line-height: 1; padding: 6px 4px 6px 10px; }
-  .set-del-btn:hover { opacity: 0.8; color: var(--red); }
-  .set-check:hover { border-color: var(--accent); background: var(--accent-light); }
-  .set-check.done { background: var(--accent); border-color: var(--accent); }
-  .set-check.done::after { content: '✓'; color: white; font-size: 12px; font-weight: 700; }
   /* v5.80.0: time the set was marked Done — small pill just before the check */
   .set-time { width: 66px; height: 22px; flex-shrink: 0; margin-left: 4px; box-sizing: border-box; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--cream); color: var(--ink-light); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 600; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; white-space: nowrap; }
   .set-time:hover { border-color: var(--accent); color: var(--accent); }
   .set-time.empty { background: transparent; border-style: dashed; color: var(--ink-faint); font-weight: 400; font-size: 9px; }
-  .set-time-ph { visibility: hidden; pointer-events: none; }
-  /* v5.80.0: on phones the cardio row (Dist / Min : Sec / pace + Time + Done + ✕) is wider than the screen, so tighten it; header and rows share these classes so the columns stay lined up */
-  @media (max-width: 480px) {
-    .set-row-main, .set-head { gap: 4px !important; }
-    .set-num { width: 14px; }
-    .set-cw-dist { width: 50px !important; }
-    .set-cw-min, .set-cw-sec { width: 36px !important; margin-left: 0 !important; }
-    .set-cw-pace { width: 42px !important; }
-    .set-time, .set-time-h { width: 56px !important; margin-left: 0 !important; }
-    .set-time { font-size: 9px; }   /* v5.102.2: room for 2:41:07p */
-  }
-  @media (max-width: 380px) { .set-time, .set-time-h { width: 50px !important; } }   /* v5.102.2: 360px phones — keeps the cardio row inside the screen */
+  .fs-edit .set-time { width: auto; min-width: 76px; height: 32px; padding: 0 10px; margin-left: 0; font-size: 11px; }
+  @media (max-width: 380px) { .fs-main { gap: 4px; } .fs-main .fs-reps { width: 54px; } .fs-main .fs-weight { width: 68px; } .fs-more { width: 28px; } }
   /* Exercise library in sidebar */
   .ex-lib-item {
     display: flex; align-items: center; gap: 6px;
@@ -16661,7 +16660,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.114.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.115.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19509,8 +19508,20 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
   function toggleExCollapsed(dk, exId) {
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e, collapsed:!e.collapsed}));
   }
+  // v5.115.0 — done sets are folded unless this entry was left open (stored on the entry, like `collapsed`, so it syncs).
+  function toggleDoneOpen(dk, exId) {
+    setEditSet(null);
+    setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e, doneOpen:!e.doneOpen}));
+  }
+  function setSetDone(dk, exId, set, done) {
+    updateSet(dk, exId, set.id, {done, doneAt:(done&&dk===fmt(today))?fitNowHMS():''});
+    if (numpad && numpad.setId === set.id) setNumpad(null);
+    setEditSet(null); setMoreSet(null);
+  }
 
   const pendingSetFocus = useRef(null); // key: `${dk}-${exId}-${setId}`
+  const [editSet, setEditSet] = useState(null);   // v5.115.0: the done set opened for editing inside the fold
+  const [moreSet, setMoreSet] = useState(null);   // v5.115.0: the unfinished set showing its note box and Delete
   // v5.112.0 — number pad (touch devices only; a per-device switch turns it off). numpad = { dk, exId, setId, field, fresh }
   const [coarse] = useState(() => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } });
   const [padOff, setPadOffRaw] = useState(() => lsGet('fitNumpadOff') === '1');
@@ -19867,20 +19878,22 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     const active = !!numpad && numpad.setId === set.id && numpad.field === field && numpad.exId === ex.id && numpad.dk === dk;
     return { className: base + ' pad' + (active ? ' pad-on' : ''), readOnly: true, inputMode: 'none', 'data-fp': set.id + '-' + field, onClick: () => openPad(dk, ex, set, field) };
   }
-  useEffect(() => { setNumpad(null); }, [fitView, dateKey]);
+  useEffect(() => { setNumpad(null); setEditSet(null); setMoreSet(null); }, [fitView, dateKey]);
   function updateSet(dk, exId, setId, patch) {
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:e.sets.map(s=>s.id!==setId?s:{...s,...patch})}));
   }
   function addSet(dk, exId, focusAfter) {
     const newId = 's'+Date.now();
-    setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:[...e.sets,{id:newId,reps:'',weight:'',dist:'',time:'',note:'',done:false}]}));
+    // v5.115.0: a new set starts with the last set's numbers (not its note); it stays not done until ticked.
+    setDayExs(dk, exs=>exs.map(e=>{ if(e.id!==exId) return e; const p=e.sets[e.sets.length-1]||{};
+      return {...e,sets:[...e.sets,{id:newId,reps:p.reps||'',weight:p.weight||'',dist:p.dist||'',time:p.time||'',note:'',done:false}]}; }));
     if (focusAfter) pendingSetFocus.current = `${dk}-${exId}-${newId}`;
     return newId;
   }
   useEffect(() => {
     if (pendingSetFocus.current) {
       const el = setFirstInputRefs.current[pendingSetFocus.current];
-      if (el) { el.focus(); pendingSetFocus.current = null; }
+      if (el) { el.focus(); if (el.select) el.select(); pendingSetFocus.current = null; }
     }
   });
   // v5.102.1 — ask before deleting. A set with nothing in it (no numbers, no note, not done) goes without asking.
@@ -20162,92 +20175,136 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
           )}
           <span style={{fontFamily:"'DM Sans',sans-serif",fontSize:13,fontWeight:700,color:'var(--accent)',flex:1}}>{exName(ex.exerciseId)}</span>
           {prs.length>0&&<span className="pr-pill" title={prs.map(p=>p.label+': '+p.text).join('\n')}>🏆{prs.length>1&&` ${prs.length}`}<span className="pr-txt">{prs.length>1?' PRs':' '+prs[0].label}</span></span>}
-          {stats.done>0&&<span className="fitness-stat-pill">{stats.done}/{stats.total} sets{stats.totalReps>0&&` · ${stats.totalReps} reps`}{stats.hasWeight&&stats.volume>0&&` · ${stats.volume.toLocaleString()} lbs`}</span>}
+          {stats.total>0&&<span className="fitness-stat-pill">{stats.done}/{stats.total} sets{isCollapsed&&stats.totalReps>0&&` · ${stats.totalReps} reps`}{isCollapsed&&stats.hasWeight&&stats.volume>0&&` · ${stats.volume.toLocaleString()} lbs`}</span>}
           <button type="button" className="ft-open-btn" title="Interval timer" aria-label={`Interval timer for ${exName(ex.exerciseId)}`}
             onClick={e=>{e.stopPropagation();FitTimer.openFor({exerciseId:ex.exerciseId,name:exName(ex.exerciseId),sets:ex.sets.filter(s=>!s.done).length||ex.sets.length});}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 2h4" /><path d="M12 2v3" /><circle cx="12" cy="14" r="8" /><path d="M12 14l3-3" /><path d="M19 6l1.5-1.5" /></svg></button>
           <button aria-label="Delete exercise" data-testid="ex-del" onClick={e=>{e.stopPropagation();requestDeleteExercise(dk,ex.id);}}
             style={{background:'none',border:'none',cursor:'pointer',fontSize:13,color:'var(--ink-faint)',padding:'0 2px',lineHeight:1,opacity:0.5}}>✕</button>
         </div>
-        {!isCollapsed && <div className="exercise-block">
+        {stats.total>0&&<div className="fs-progress" aria-hidden="true"><div style={{width:`${Math.round(100*stats.done/stats.total)}%`}}/></div>}
+        {!isCollapsed && <div className="exercise-block fs-body">
           {prs.length>0&&<div className="pr-notes">{prs.map(p=><div key={p.kind} className="pr-note">🏆 <b>{p.label}</b> · {p.text}</div>)}</div>}
-          <div className="set-head" style={{display:'flex',alignItems:'center',gap:6,padding:'2px 0 4px',borderBottom:'1px solid var(--border)',marginBottom:2}}>
-            <span className="set-num"></span>
-            {isCardio?(<><span className="set-label set-cw-dist" style={{width:60,textAlign:'center'}}>Dist (mi)</span>
-              <span className="set-label set-cw-min" style={{width:44,textAlign:'center',marginLeft:6}}>Min</span>
-              <span style={{fontFamily:"'DM Mono',monospace",fontSize:13,flexShrink:0,visibility:'hidden'}}>:</span>
-              <span className="set-label set-cw-sec" style={{width:44,textAlign:'center'}}>Sec</span>
-              <span className="set-label set-cw-pace" style={{width:56,textAlign:'center'}}>min/mi</span></>)
-            :(<><span className="set-label" style={{width:52,textAlign:'center'}}>Reps</span>
-              <span className="set-label" style={{visibility:'hidden'}}>×</span>
-              <span className="set-label" style={{width:52,textAlign:'center'}}>Weight</span>
-              <span className="set-label" style={{visibility:'hidden'}}>lbs</span></>)}
-            <span className="set-label set-time-h" style={{width:66,marginLeft:4,textAlign:'center'}}>Time</span>
-            <span className="set-label" style={{width:22,marginLeft:6,display:'flex',justifyContent:'center',whiteSpace:'nowrap'}}>Done</span>
-          </div>
-          {ex.sets.map((set,si)=>{
-            const dist=parseFloat(set.dist)||0,timeDec=parseTimeInput(set.time);
-            const pace=(dist>0&&timeDec>0)?formatPace(timeDec/dist):null;
-            const focusKey=`${dk}-${ex.id}-${set.id}`;
-            function handleEnter(e) {
-              if (e.key==='Enter') { e.preventDefault(); addSet(dk, ex.id, true); }
+          {(()=>{
+            const rows=ex.sets.map((set,si)=>({set,si}));
+            const doneRows=rows.filter(r=>r.set.done), todoRows=rows.filter(r=>!r.set.done);
+            const open=!!ex.doneOpen;
+            const paceOf=set=>{const d=parseFloat(set.dist)||0,t=parseTimeInput(set.time);return (d>0&&t>0)?formatPace(t/d):null;};
+            const lineText=set=>{
+              if(isCardio){const pc=paceOf(set);return [set.dist&&`${set.dist} mi`,set.time,pc&&`${pc}/mi`].filter(Boolean).join(' · ')||'—';}
+              if(set.weight) return `${set.reps||'—'} × ${set.weight} lbs`;
+              return set.reps?`${set.reps} reps`:'—';
+            };
+            let summary='';
+            if(doneRows.length){
+              if(isCardio){
+                const dist=doneRows.reduce((a,r)=>a+(parseFloat(r.set.dist)||0),0);
+                const secs=Math.round(60*doneRows.reduce((a,r)=>a+(parseTimeInput(r.set.time)||0),0));
+                summary=[dist>0&&`${Math.round(dist*100)/100} mi`,secs>0&&`${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`].filter(Boolean).join(' · ');
+              } else {
+                const last=doneRows[doneRows.length-1].set;
+                summary=[stats.totalReps>0&&`${stats.totalReps} reps`,stats.hasWeight&&stats.volume>0&&`${stats.volume.toLocaleString()} lbs`,
+                  last.reps&&`last ${last.reps}${last.weight?`×${last.weight}`:''}`].filter(Boolean).join(' · ');
+              }
             }
-            return (
-              <div key={set.id} className={`set-row ${set.done?'done':''}`}>
-                <div className="set-row-main">
-                <span className="set-num">{si+1}</span>
-                {isCardio?(<>
-                  <input type="number" min="0" step="0.01" {...sInp(dk,ex,set,'dist','set-input set-cw-dist')} placeholder="—" value={set.dist||''}
-                    ref={el=>setFirstInputRefs.current[focusKey]=el}
-                    onChange={e=>updateSet(dk,ex.id,set.id,{dist:e.target.value})} onKeyDown={handleEnter} style={{width:60,opacity:set.done?0.6:1}}/>
-                  {(()=>{
-                    const tp=(set.time||'').split(':');
-                    const tMins=tp[0]||''; const tSecs=tp.length>1?tp[1]:'';
-                    return (<>
-                      <input type="number" min="0" inputMode="numeric" {...sInp(dk,ex,set,'min','set-input set-cw-min')} placeholder="0"
-                        value={tMins}
-                        onChange={e=>{const s=tSecs!==''?':'+tSecs:''; updateSet(dk,ex.id,set.id,{time:e.target.value+s});}}
-                        onKeyDown={handleEnter}
-                        style={{width:44,marginLeft:6,textAlign:'center',opacity:set.done?0.6:1}}/>
-                      <span style={{fontFamily:"'DM Mono',monospace",fontSize:13,color:'var(--ink-faint)',flexShrink:0}}>:</span>
-                      <input type="number" min="0" max="59" inputMode="numeric" {...sInp(dk,ex,set,'sec','set-input set-cw-sec')} placeholder="00"
-                        value={tSecs}
-                        onChange={e=>{const m=tMins||'0'; updateSet(dk,ex.id,set.id,{time:m+':'+e.target.value});}}
-                        onKeyDown={handleEnter}
-                        style={{width:44,textAlign:'center',opacity:set.done?0.6:1}}/>
-                    </>);
-                  })()}
-                  <span className="set-label set-cw-pace" style={{width:56,textAlign:'center',fontWeight:pace?700:400,color:pace?'var(--gold)':'var(--ink-faint)',fontSize:pace?11:9}}>{pace||'—'}</span>
-                </>):(<>
-                  <input type="number" min="0" {...sInp(dk,ex,set,'reps','set-input')} placeholder="—" value={set.reps||''}
-                    ref={el=>setFirstInputRefs.current[focusKey]=el}
-                    onChange={e=>updateSet(dk,ex.id,set.id,{reps:e.target.value})} onKeyDown={handleEnter} style={{opacity:set.done?0.6:1}}/>
-                  <span className="set-label">×</span>
-                  <input type="number" min="0" {...sInp(dk,ex,set,'weight','set-input')} placeholder="—" value={set.weight||''}
-                    onChange={e=>updateSet(dk,ex.id,set.id,{weight:e.target.value})} onKeyDown={handleEnter} style={{opacity:set.done?0.6:1}}/>
-                  <span className="set-label">lbs</span>
-                </>)}
-                {set.done
-                  ? <CiTimeField label={`Set ${si+1} finished at`} value={set.doneAt||''} fallback={fitNowHM()}
-                      onChange={v=>updateSet(dk,ex.id,set.id,{doneAt:v})} portal
-                      triggerClass={`set-time${set.doneAt?'':' empty'}`}
-                      triggerContent={set.doneAt?fitTimeShort(set.doneAt):'+ time'}/>
-                  : <span className="set-time set-time-ph" aria-hidden="true"/>}
-                <div className={`set-check ${set.done?'done':''}`} style={{marginLeft:6}}
-                  onClick={()=>{const nd=!set.done; updateSet(dk,ex.id,set.id,{done:nd,doneAt:(nd&&dk===fmt(today))?fitNowHMS():''});}}/>
-                <button className="set-del-btn" aria-label="Delete set" data-testid="set-del" onClick={()=>requestDeleteSet(dk,ex.id,set.id)}>✕</button>
-                </div>
-                <input type="text" className="set-note-input" placeholder="note…" value={set.note||''}
-                  onChange={e=>updateSet(dk,ex.id,set.id,{note:e.target.value})}/>
-              </div>
-            );
-          })}
-          <div style={{paddingTop:6}}>
-            <button onClick={()=>addSetAndFocus(dk,ex)}
-              style={{background:'none',border:'1px solid var(--border)',borderRadius:4,cursor:'pointer',fontSize:10,color:'var(--ink-light)',padding:'2px 8px',fontFamily:"'DM Sans',sans-serif",
-                ...(coarse?{width:'100%',minHeight:44,fontSize:13,fontWeight:600,borderRadius:'var(--radius-sm)'}:{})}}>
-              + Set
-            </button>
-          </div>
+            const boxes=(set)=>{
+              const focusKey=`${dk}-${ex.id}-${set.id}`;
+              const handleEnter=e=>{ if(e.key==='Enter'){ e.preventDefault(); addSet(dk,ex.id,true); } };
+              const firstRef=el=>setFirstInputRefs.current[focusKey]=el;
+              if(isCardio){
+                const tp=(set.time||'').split(':');
+                const tMins=tp[0]||''; const tSecs=tp.length>1?tp[1]:'';
+                return (<>
+                  <input type="number" min="0" step="0.01" aria-label="Distance in miles" {...sInp(dk,ex,set,'dist','set-input fs-cardio fs-dist')} placeholder="mi" value={set.dist||''}
+                    ref={firstRef} onChange={e=>updateSet(dk,ex.id,set.id,{dist:e.target.value})} onKeyDown={handleEnter}/>
+                  <span className="fs-unit">mi</span>
+                  <input type="number" min="0" inputMode="numeric" aria-label="Minutes" {...sInp(dk,ex,set,'min','set-input fs-cardio')} placeholder="min" value={tMins}
+                    onChange={e=>{const s=tSecs!==''?':'+tSecs:''; updateSet(dk,ex.id,set.id,{time:e.target.value+s});}} onKeyDown={handleEnter}/>
+                  <span className="fs-unit">:</span>
+                  <input type="number" min="0" max="59" inputMode="numeric" aria-label="Seconds" {...sInp(dk,ex,set,'sec','set-input fs-cardio')} placeholder="sec" value={tSecs}
+                    onChange={e=>{const m=tMins||'0'; updateSet(dk,ex.id,set.id,{time:m+':'+e.target.value});}} onKeyDown={handleEnter}/>
+                </>);
+              }
+              return (<>
+                <input type="number" min="0" aria-label="Reps" {...sInp(dk,ex,set,'reps','set-input fs-reps')} placeholder="reps" value={set.reps||''}
+                  ref={firstRef} onChange={e=>updateSet(dk,ex.id,set.id,{reps:e.target.value})} onKeyDown={handleEnter}/>
+                <span className="fs-unit">×</span>
+                <input type="number" min="0" aria-label="Weight in pounds" {...sInp(dk,ex,set,'weight','set-input fs-weight')} placeholder="—" value={set.weight||''}
+                  onChange={e=>updateSet(dk,ex.id,set.id,{weight:e.target.value})} onKeyDown={handleEnter}/>
+                <span className="fs-unit">lbs</span>
+              </>);
+            };
+            const noteBox=set=><input type="text" className="fs-note" aria-label="Set note" placeholder="note…" value={set.note||''}
+              onChange={e=>updateSet(dk,ex.id,set.id,{note:e.target.value})}/>;
+            const delBtn=set=><button type="button" className="fs-pill danger" data-testid="set-del" onClick={()=>requestDeleteSet(dk,ex.id,set.id)}>Delete set</button>;
+            return (<>
+              {doneRows.length>0&&<button type="button" className="fs-fold" data-testid="set-fold" aria-expanded={open} onClick={()=>toggleDoneOpen(dk,ex.id)}>
+                <span className="fs-fold-ck" aria-hidden="true">✓</span>
+                <span className="fs-fold-txt"><b>{doneRows.length} {doneRows.length===1?'set':'sets'} done</b>{summary&&<span>{summary}</span>}</span>
+                <span className="fs-fold-act">{open?'Hide':'Show'}</span>
+              </button>}
+              {open&&doneRows.length>0&&<div className="fs-list">
+                {doneRows.map(({set,si})=>{
+                  const editing=editSet===set.id;
+                  return (
+                    <div key={set.id} className={`fs-done${editing?' open':''}`} data-testid="set-done">
+                      <button type="button" className="fs-line" aria-expanded={editing} onClick={()=>{setEditSet(editing?null:set.id);setNumpad(null);}}>
+                        <span className="fs-num">{si+1}</span>
+                        <span className="fs-line-val">{lineText(set)}</span>
+                        <span className="fs-line-note">{set.note||''}</span>
+                        <span className="fs-line-time">{set.doneAt?fitTimeShort(set.doneAt):''}</span>
+                      </button>
+                      {editing&&<div className="fs-edit">
+                        <div className="fs-main">
+                          {boxes(set)}
+                          <span className="fs-space"/>
+                          {!isCardio&&<CiTimeField label={`Set ${si+1} finished at`} value={set.doneAt||''} fallback={fitNowHM()}
+                            onChange={v=>updateSet(dk,ex.id,set.id,{doneAt:v})} portal
+                            triggerClass={`set-time${set.doneAt?'':' empty'}`}
+                            triggerContent={set.doneAt?fitTimeShort(set.doneAt):'+ time'}/>}
+                        </div>
+                        {isCardio&&<div className="fs-btns">
+                          {paceOf(set)&&<span className="fs-pace" style={{marginRight:'auto'}}>{paceOf(set)} min/mi</span>}
+                          <CiTimeField label={`Set ${si+1} finished at`} value={set.doneAt||''} fallback={fitNowHM()}
+                            onChange={v=>updateSet(dk,ex.id,set.id,{doneAt:v})} portal
+                            triggerClass={`set-time${set.doneAt?'':' empty'}`}
+                            triggerContent={set.doneAt?fitTimeShort(set.doneAt):'+ time'}/>
+                        </div>}
+                        {noteBox(set)}
+                        <div className="fs-btns">
+                          <button type="button" className="fs-pill grow" data-testid="set-undo" onClick={()=>setSetDone(dk,ex.id,set,false)}>Mark not done</button>
+                          {delBtn(set)}
+                        </div>
+                      </div>}
+                    </div>
+                  );
+                })}
+              </div>}
+              {todoRows.map(({set,si},i)=>{
+                const more=moreSet===set.id, pc=isCardio?paceOf(set):null;
+                return (
+                  <div key={set.id} className={`fs-row${i===0?' next':''}`} data-testid="set-todo">
+                    <div className="fs-main">
+                      <span className="fs-num">{si+1}</span>
+                      {boxes(set)}
+                      <span className="fs-space"/>
+                      <button type="button" className="fs-more" aria-label="Note or delete" aria-expanded={more} data-testid="set-more" onClick={()=>setMoreSet(more?null:set.id)}>⋯</button>
+                      <button type="button" className="fs-check" aria-label="Mark set done" data-testid="set-check" onClick={()=>setSetDone(dk,ex.id,set,true)}>{i===0&&!isCardio?'Done':'✓'}</button>
+                    </div>
+                    {pc&&<div className="fs-pace">{pc} min/mi</div>}
+                    {(more||set.note)&&noteBox(set)}
+                    {more&&<div className="fs-btns">{delBtn(set)}</div>}
+                  </div>
+                );
+              })}
+            </>);
+          })()}
+          <button type="button" className="fs-add" data-testid="set-add" onClick={()=>addSetAndFocus(dk,ex)}>
+            {(()=>{
+              const p=ex.sets[ex.sets.length-1];
+              const t=!p?'':isCardio?[p.dist&&`${p.dist} mi`,p.time].filter(Boolean).join(' · '):p.reps?`${p.reps}${p.weight?` × ${p.weight}`:''}`:'';
+              return t?`+ Set  (${t})`:'+ Set';
+            })()}
+          </button>
         </div>}
       </div>
       </div>
