@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.116.1 -->
+<!-- LP Planner v5.117.0 -->
+<!-- v5.117.0 — Fitness Day view: a set you check off shows as done and fades out (tap ✓ again to undo); open sets all have an empty ✓; + Set adds a blank set again. -->
 <!-- v5.116.1 — Fitness number pad: the box being typed in shows a blinking cursor; its number is shaded while the first key will replace it. -->
 <!-- v5.116.0 — Fitness Day view: unfinished sets show just a ✓; swipe a set left (touch) to reveal Delete; number pad has − / + beside the value and a bigger backspace. -->
 <!-- v5.115.0 — Fitness Day view: done sets fold into one bar (tap a line to edit), the next set has a large Done button, ⋯ holds note and delete, and + Set copies the last set. -->
@@ -767,7 +768,11 @@
   .fs-space { flex: 1; }
   .fs-more { width: 32px; height: 44px; flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: 18px; color: var(--ink-light); }
   .fs-check { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; font-size: 18px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
-  .fs-row.next .fs-check { background: var(--accent); color: var(--surface); }
+  /* v5.117.0 — only a set just checked off has a filled ✓; it holds, then fades and closes up (matches FS_LEAVE_MS) */
+  .fs-swipe.leaving { animation: fs-leave 1.8s ease forwards; }
+  .fs-swipe.leaving .fs-row { background: var(--accent-light); }
+  .fs-swipe.leaving .fs-check { background: var(--accent); color: var(--surface); }
+  @keyframes fs-leave { 0%, 55% { opacity: 1; max-height: 160px; margin-bottom: 0; } 82% { opacity: 0; max-height: 160px; margin-bottom: 0; } 100% { opacity: 0; max-height: 0; margin-bottom: -8px; } }
   /* v5.116.0 — swipe a set left to reveal Delete (touch / pen only) */
   .fs-swipe { position: relative; flex-shrink: 0; overflow: hidden; border-radius: var(--radius-md); touch-action: pan-y; }
   .fs-done .fs-swipe { border-radius: 0; }
@@ -16681,7 +16686,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.116.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.117.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19471,7 +19476,7 @@ function FxConfirmSheet({ title, sub, confirmLabel, onConfirm, onCancel }) {
 // v5.116.0 — swipe a set left to reveal Delete. Touch and pen only; a mouse uses the ⋯ menu / opened line.
 // Only one row is open at a time (openId). Vertical movement is left to the page's own scrolling.
 const FS_SWIPE_W = 84;
-function FsSwipe({ id, openId, setOpenId, onDelete, children }) {
+function FsSwipe({ id, openId, setOpenId, onDelete, leaving, children }) {
   const open = openId === id;
   const [drag, setDrag] = useState(null);   // px offset while a finger is moving the row
   const g = useRef(null);
@@ -19511,7 +19516,7 @@ function FsSwipe({ id, openId, setOpenId, onDelete, children }) {
     swallow.current = false;
   }
   return (
-    <div className={`fs-swipe${drag !== null ? ' dragging' : ''}`}>
+    <div className={`fs-swipe${drag !== null ? ' dragging' : ''}${leaving ? ' leaving' : ''}`}>
       {x !== 0 && <button type="button" className="fs-swipe-del" data-testid="set-swipe-del" onClick={() => { setOpenId(null); onDelete(); }}>Delete</button>}
       <div className="fs-swipe-c" style={x ? { transform: `translateX(${x}px)` } : undefined}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClickCapture={click}>{children}</div>
@@ -19599,6 +19604,20 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     setEditSet(null); setMoreSet(null);
   }
 
+  // v5.117.0 — the set is saved as done straight away; its row just stays on screen while it fades out.
+  const FS_LEAVE_MS = 1800;
+  const [leaving, setLeaving] = useState({});   // setId -> true while fading
+  const leaveTimers = useRef({});
+  function endLeave(setId) {
+    clearTimeout(leaveTimers.current[setId]); delete leaveTimers.current[setId];
+    setLeaving(m => { const n = { ...m }; delete n[setId]; return n; });
+  }
+  function checkSet(dk, exId, set) {
+    if (set.done) { endLeave(set.id); setSetDone(dk, exId, set, false); return; }   // tapped again while fading = undo
+    setSetDone(dk, exId, set, true);
+    setLeaving(m => ({ ...m, [set.id]: true }));
+    leaveTimers.current[set.id] = setTimeout(() => endLeave(set.id), FS_LEAVE_MS);
+  }
   const pendingSetFocus = useRef(null); // key: `${dk}-${exId}-${setId}`
   const [editSet, setEditSet] = useState(null);   // v5.115.0: the done set opened for editing inside the fold
   const [swipedSet, setSwipedSet] = useState(null);   // v5.116.0: the set row swiped open to show Delete
@@ -19962,15 +19981,14 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     // type text: a number box would show nothing for a half-typed "2."
     return { type: 'text', className: base + ' pad' + (active ? ' pad-on' + (numpad.fresh && len ? ' pad-fresh' : '') : ''), style: active ? { '--fp-len': len } : undefined, readOnly: true, inputMode: 'none', 'data-fp': set.id + '-' + field, onClick: () => openPad(dk, ex, set, field) };
   }
-  useEffect(() => { setNumpad(null); setEditSet(null); setMoreSet(null); setSwipedSet(null); }, [fitView, dateKey]);
+  useEffect(() => { setNumpad(null); setEditSet(null); setMoreSet(null); setSwipedSet(null); setLeaving({}); }, [fitView, dateKey]);
   function updateSet(dk, exId, setId, patch) {
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:e.sets.map(s=>s.id!==setId?s:{...s,...patch})}));
   }
   function addSet(dk, exId, focusAfter) {
     const newId = 's'+Date.now();
-    // v5.115.0: a new set starts with the last set's numbers (not its note); it stays not done until ticked.
-    setDayExs(dk, exs=>exs.map(e=>{ if(e.id!==exId) return e; const p=e.sets[e.sets.length-1]||{};
-      return {...e,sets:[...e.sets,{id:newId,reps:p.reps||'',weight:p.weight||'',dist:p.dist||'',time:p.time||'',note:'',done:false}]}; }));
+    // v5.117.0: a new set is blank again; the number pad's "Same as last set" copies values down.
+    setDayExs(dk, exs=>exs.map(e=> e.id!==exId ? e : {...e,sets:[...e.sets,{id:newId,reps:'',weight:'',dist:'',time:'',note:'',done:false}]}));
     if (focusAfter) pendingSetFocus.current = `${dk}-${exId}-${newId}`;
     return newId;
   }
@@ -20270,7 +20288,8 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
           {prs.length>0&&<div className="pr-notes">{prs.map(p=><div key={p.kind} className="pr-note">🏆 <b>{p.label}</b> · {p.text}</div>)}</div>}
           {(()=>{
             const rows=ex.sets.map((set,si)=>({set,si}));
-            const doneRows=rows.filter(r=>r.set.done), todoRows=rows.filter(r=>!r.set.done);
+            const doneRows=rows.filter(r=>r.set.done&&!leaving[r.set.id]), todoRows=rows.filter(r=>!r.set.done||leaving[r.set.id]);
+            const nextId=(todoRows.find(r=>!r.set.done)||{set:{}}).set.id;
             const open=!!ex.doneOpen;
             const paceOf=set=>{const d=parseFloat(set.dist)||0,t=parseTimeInput(set.time);return (d>0&&t>0)?formatPace(t/d):null;};
             const lineText=set=>{
@@ -20323,7 +20342,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
             return (<>
               {doneRows.length>0&&<button type="button" className="fs-fold" data-testid="set-fold" aria-expanded={open} onClick={()=>toggleDoneOpen(dk,ex.id)}>
                 <span className="fs-fold-ck" aria-hidden="true">✓</span>
-                <span className="fs-fold-txt"><b>{doneRows.length} {doneRows.length===1?'set':'sets'} done</b>{summary&&<span>{summary}</span>}</span>
+                <span className="fs-fold-txt"><b>{stats.done} {stats.done===1?'set':'sets'} done</b>{summary&&<span>{summary}</span>}</span>
                 <span className="fs-fold-act">{open?'Hide':'Show'}</span>
               </button>}
               {open&&doneRows.length>0&&<div className="fs-list">
@@ -20365,17 +20384,17 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
                   );
                 })}
               </div>}
-              {todoRows.map(({set,si},i)=>{
+              {todoRows.map(({set,si})=>{
                 const more=moreSet===set.id, pc=isCardio?paceOf(set):null;
                 return (
-                  <FsSwipe key={set.id} id={set.id} openId={swipedSet} setOpenId={setSwipedSet} onDelete={()=>requestDeleteSet(dk,ex.id,set.id)}>
-                  <div className={`fs-row${i===0?' next':''}`} data-testid="set-todo">
+                  <FsSwipe key={set.id} id={set.id} leaving={!!leaving[set.id]&&set.done} openId={swipedSet} setOpenId={setSwipedSet} onDelete={()=>requestDeleteSet(dk,ex.id,set.id)}>
+                  <div className={`fs-row${set.id===nextId?' next':''}`} data-testid="set-todo">
                     <div className="fs-main">
                       <span className="fs-num">{si+1}</span>
                       {boxes(set)}
                       <span className="fs-space"/>
                       <button type="button" className="fs-more" aria-label="Note or delete" aria-expanded={more} data-testid="set-more" onClick={()=>setMoreSet(more?null:set.id)}>⋯</button>
-                      <button type="button" className="fs-check" aria-label="Mark set done" data-testid="set-check" onClick={()=>setSetDone(dk,ex.id,set,true)}>✓</button>
+                      <button type="button" className="fs-check" aria-label={set.done?'Undo, mark set not done':'Mark set done'} data-testid="set-check" onClick={()=>checkSet(dk,ex.id,set)}>✓</button>
                     </div>
                     {pc&&<div className="fs-pace">{pc} min/mi</div>}
                     {(more||set.note)&&noteBox(set)}
@@ -20387,11 +20406,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
             </>);
           })()}
           <button type="button" className="fs-add" data-testid="set-add" onClick={()=>addSetAndFocus(dk,ex)}>
-            {(()=>{
-              const p=ex.sets[ex.sets.length-1];
-              const t=!p?'':isCardio?[p.dist&&`${p.dist} mi`,p.time].filter(Boolean).join(' · '):p.reps?`${p.reps}${p.weight?` × ${p.weight}`:''}`:'';
-              return t?`+ Set  (${t})`:'+ Set';
-            })()}
+            + Set
           </button>
         </div>}
       </div>
