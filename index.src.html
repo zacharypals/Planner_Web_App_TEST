@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.115.0 -->
+<!-- LP Planner v5.116.0 -->
+<!-- v5.116.0 — Fitness Day view: unfinished sets show just a ✓; swipe a set left (touch) to reveal Delete; number pad has − / + beside the value and a bigger backspace. -->
 <!-- v5.115.0 — Fitness Day view: done sets fold into one bar (tap a line to edit), the next set has a large Done button, ⋯ holds note and delete, and + Set copies the last set. -->
 <!-- v5.114.0 — Habits: an expanded habit has a colored header and Today / Schedule / Setup tabs (sidebar and list under the calendar). A new habit opens on Schedule with the cursor in its name. Rest day is on the Today tab; the list under the calendar can now change color too. -->
 <!-- v5.113.0 — Us: either of you can edit any timeline moment (text, date, add or remove photos); only its creator can delete it. Photos are saved one by one so two people editing don't overwrite each other. -->
@@ -764,8 +765,15 @@
   .fs-main input[type=number]::-webkit-inner-spin-button, .fs-main input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .fs-space { flex: 1; }
   .fs-more { width: 32px; height: 44px; flex-shrink: 0; border: none; background: none; cursor: pointer; font-size: 18px; color: var(--ink-light); }
-  .fs-check { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; font-size: 15px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
-  .fs-row.next .fs-check { width: 62px; background: var(--accent); color: var(--surface); font-size: 14px; }
+  .fs-check { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); cursor: pointer; font-size: 18px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
+  .fs-row.next .fs-check { background: var(--accent); color: var(--surface); }
+  /* v5.116.0 — swipe a set left to reveal Delete (touch / pen only) */
+  .fs-swipe { position: relative; flex-shrink: 0; overflow: hidden; border-radius: var(--radius-md); touch-action: pan-y; }
+  .fs-done .fs-swipe { border-radius: 0; }
+  .fs-swipe-c { position: relative; z-index: 1; background: var(--surface); transition: transform 0.18s ease; }
+  .fs-swipe.dragging .fs-swipe-c { transition: none; }
+  .fs-done.open .fs-swipe-c { background: var(--cream); }
+  .fs-swipe-del { position: absolute; top: 0; bottom: 0; right: 0; width: 84px; border: none; border-radius: inherit; background: var(--red-light); color: var(--red); cursor: pointer; font-size: 13px; font-weight: 700; font-family: 'DM Sans', sans-serif; }
   .fs-pace { padding-left: 20px; font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 700; color: var(--gold); }
   .fs-note { width: 100%; box-sizing: border-box; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none; }
   .fs-note:focus { border-color: var(--accent); }
@@ -786,10 +794,13 @@
   .set-input.pad-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-light); }
   .fp-wrap { position: fixed; inset: 0; z-index: 400; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
   .fp-sheet { pointer-events: auto; width: 100%; max-width: 420px; box-sizing: border-box; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-bottom: none; border-radius: 24px 24px 0 0; padding: 8px 16px calc(14px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 28px rgba(20,16,32,.28); font-family: 'DM Sans',sans-serif; display: flex; flex-direction: column; gap: 8px; }
-  .fp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .fp-head span { font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fp-head b { font-family: 'Playfair Display',serif; font-size: 30px; color: var(--accent); white-space: nowrap; }
-  .fp-head b small { font-family: 'DM Mono',monospace; font-size: 11px; color: var(--ink-light); margin-left: 4px; font-weight: 400; }
+  .fp-title { font-size: 13px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .fp-step b { flex: 1; min-width: 0; text-align: center; font-family: 'Playfair Display',serif; font-size: 30px; color: var(--accent); white-space: nowrap; }
+  .fp-step b small { font-family: 'DM Mono',monospace; font-size: 11px; color: var(--ink-light); margin-left: 4px; font-weight: 400; }
+  .fp-step button { width: 72px; height: 48px; flex-shrink: 0; border-radius: 999px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font-size: 26px; font-weight: 700; line-height: 1; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .fp-step button:active { background: var(--accent-light); }
+  .fp-grid button svg { display: block; margin: 0 auto; }
   .fp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .fp-chips button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--cream); color: var(--ink); font-size: 13px; font-weight: 600; font-family: 'DM Sans',sans-serif; cursor: pointer; }
   .fp-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
@@ -16660,7 +16671,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.115.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.116.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -19447,9 +19458,60 @@ function FxConfirmSheet({ title, sub, confirmLabel, onConfirm, onCancel }) {
     </div>, document.body);
 }
 
+// v5.116.0 — swipe a set left to reveal Delete. Touch and pen only; a mouse uses the ⋯ menu / opened line.
+// Only one row is open at a time (openId). Vertical movement is left to the page's own scrolling.
+const FS_SWIPE_W = 84;
+function FsSwipe({ id, openId, setOpenId, onDelete, children }) {
+  const open = openId === id;
+  const [drag, setDrag] = useState(null);   // px offset while a finger is moving the row
+  const g = useRef(null);
+  const swallow = useRef(false);            // a swipe must not also count as a tap
+  const x = drag !== null ? drag : open ? -FS_SWIPE_W : 0;
+  function down(e) {
+    swallow.current = false;
+    if (e.pointerType === 'mouse' || e.target.closest('.fs-note')) return;
+    g.current = { id: e.pointerId, x: e.clientX, y: e.clientY, base: open ? -FS_SWIPE_W : 0, dir: null, at: 0 };
+  }
+  function move(e) {
+    const s = g.current; if (!s || s.id !== e.pointerId) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.dir) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.2 || (dx > 0 && !s.base)) { g.current = null; return; }
+      s.dir = 'h';
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+      if (!open) setOpenId(null);
+    }
+    s.at = Math.min(0, Math.max(-FS_SWIPE_W, s.base + dx));
+    setDrag(s.at);
+  }
+  function up(e) {
+    const s = g.current; if (!s || s.id !== e.pointerId) return;
+    g.current = null;
+    if (!s.dir) return;
+    swallow.current = true;
+    setDrag(null);
+    setOpenId(s.at < -FS_SWIPE_W / 2 ? id : null);
+  }
+  function cancel() { g.current = null; setDrag(null); }
+  function click(e) {
+    if (!swallow.current && !open) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!swallow.current) setOpenId(null);   // a tap on an open row just closes it
+    swallow.current = false;
+  }
+  return (
+    <div className={`fs-swipe${drag !== null ? ' dragging' : ''}`}>
+      {x !== 0 && <button type="button" className="fs-swipe-del" data-testid="set-swipe-del" onClick={() => { setOpenId(null); onDelete(); }}>Delete</button>}
+      <div className="fs-swipe-c" style={x ? { transform: `translateX(${x}px)` } : undefined}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClickCapture={click}>{children}</div>
+    </div>
+  );
+}
+
 // v5.112.0 — number pad for the Fitness Day view on touch devices. A docked pill sheet: the page behind stays tappable,
 // so you can jump to another box without closing it. All the logic (which box, what the keys do) lives in FitnessView.
-function FitNumPad({ title, valueText, unit, allowDot, chips, onKey, onDone, onAddSet, onKeyboard }) {
+function FitNumPad({ title, valueText, unit, allowDot, step, onStep, chips, onKey, onDone, onAddSet, onKeyboard }) {
   useEffect(() => {
     const k = ev => { if (ev.key === 'Escape') onDone(); };
     window.addEventListener('keydown', k);
@@ -19460,11 +19522,19 @@ function FitNumPad({ title, valueText, unit, allowDot, chips, onKey, onDone, onA
     <div className="fp-wrap">
       <div className="fp-sheet" role="dialog" aria-label={title} data-testid="fit-numpad">
         <div className="ci-tp-handle" />
-        <div className="fp-head"><span>{title}</span><b aria-live="polite">{valueText || '—'}<small>{unit}</small></b></div>
+        <div className="fp-title">{title}</div>
+        {/* chips sit above − / + so those never move when a chip appears (the sheet grows upward) */}
         {chips.length > 0 && <div className="fp-chips">{chips.map(c => <button key={c.key} type="button" onClick={c.run}>{c.label}</button>)}</div>}
+        <div className="fp-step">
+          <button type="button" aria-label={`Subtract ${step} ${unit}`} data-testid="fit-numpad-minus" onClick={() => onStep(-step)}>−</button>
+          <b aria-live="polite">{valueText || '—'}<small>{unit}</small></b>
+          <button type="button" aria-label={`Add ${step} ${unit}`} data-testid="fit-numpad-plus" onClick={() => onStep(step)}>+</button>
+        </div>
         <div className="fp-grid">
           {keys.map((k, i) => k === '' ? <span key={i} /> : (
-            <button key={i} type="button" aria-label={k === '⌫' ? 'Backspace' : k === '.' ? 'Decimal point' : k} onClick={() => onKey(k)}>{k}</button>
+            <button key={i} type="button" aria-label={k === '⌫' ? 'Backspace' : k === '.' ? 'Decimal point' : k} onClick={() => onKey(k)}>{k !== '⌫' ? k : (
+              <svg width="34" height="26" viewBox="0 0 24 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8L1.5 9z" /><path d="M11 6l6 6M17 6l-6 6" /></svg>
+            )}</button>
           ))}
         </div>
         <div className="fp-foot">
@@ -19521,12 +19591,14 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
 
   const pendingSetFocus = useRef(null); // key: `${dk}-${exId}-${setId}`
   const [editSet, setEditSet] = useState(null);   // v5.115.0: the done set opened for editing inside the fold
+  const [swipedSet, setSwipedSet] = useState(null);   // v5.116.0: the set row swiped open to show Delete
   const [moreSet, setMoreSet] = useState(null);   // v5.115.0: the unfinished set showing its note box and Delete
   // v5.112.0 — number pad (touch devices only; a per-device switch turns it off). numpad = { dk, exId, setId, field, fresh }
   const [coarse] = useState(() => { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } });
   const [padOff, setPadOffRaw] = useState(() => lsGet('fitNumpadOff') === '1');
   const padOn = coarse && !padOff;
   const [numpad, setNumpad] = useState(null);
+  const PAD_STEP = { reps: 1, weight: 5, dist: 0.5, min: 1, sec: 5 };
   const PAD_UNIT = { reps: 'reps', weight: 'lbs', dist: 'mi', min: 'min', sec: 'sec' };
   const PAD_LABEL = { reps: 'Reps', weight: 'Weight', dist: 'Distance', min: 'Minutes', sec: 'Seconds' };
   const setFirstInputRefs = useRef({}); // key -> DOM input element
@@ -19838,7 +19910,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
       const el = document.querySelector(`[data-fp="${setId}-${field}"]`);
       if (!el) return;
       const r = el.getBoundingClientRect();
-      if (r.bottom > window.innerHeight - 440 || r.top < 70) { el.style.scrollMarginTop = '120px'; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      if (r.bottom > window.innerHeight - 490 || r.top < 70) { el.style.scrollMarginTop = '120px'; el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
     }, 60);
   }
   function openPad(dk, ex, set, field) {
@@ -19878,7 +19950,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
     const active = !!numpad && numpad.setId === set.id && numpad.field === field && numpad.exId === ex.id && numpad.dk === dk;
     return { className: base + ' pad' + (active ? ' pad-on' : ''), readOnly: true, inputMode: 'none', 'data-fp': set.id + '-' + field, onClick: () => openPad(dk, ex, set, field) };
   }
-  useEffect(() => { setNumpad(null); setEditSet(null); setMoreSet(null); }, [fitView, dateKey]);
+  useEffect(() => { setNumpad(null); setEditSet(null); setMoreSet(null); setSwipedSet(null); }, [fitView, dateKey]);
   function updateSet(dk, exId, setId, patch) {
     setDayExs(dk, exs=>exs.map(e=>e.id!==exId?e:{...e,sets:e.sets.map(s=>s.id!==setId?s:{...s,...patch})}));
   }
@@ -20247,12 +20319,14 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
                   const editing=editSet===set.id;
                   return (
                     <div key={set.id} className={`fs-done${editing?' open':''}`} data-testid="set-done">
-                      <button type="button" className="fs-line" aria-expanded={editing} onClick={()=>{setEditSet(editing?null:set.id);setNumpad(null);}}>
-                        <span className="fs-num">{si+1}</span>
-                        <span className="fs-line-val">{lineText(set)}</span>
-                        <span className="fs-line-note">{set.note||''}</span>
-                        <span className="fs-line-time">{set.doneAt?fitTimeShort(set.doneAt):''}</span>
-                      </button>
+                      <FsSwipe id={set.id} openId={swipedSet} setOpenId={setSwipedSet} onDelete={()=>requestDeleteSet(dk,ex.id,set.id)}>
+                        <button type="button" className="fs-line" aria-expanded={editing} onClick={()=>{setEditSet(editing?null:set.id);setNumpad(null);}}>
+                          <span className="fs-num">{si+1}</span>
+                          <span className="fs-line-val">{lineText(set)}</span>
+                          <span className="fs-line-note">{set.note||''}</span>
+                          <span className="fs-line-time">{set.doneAt?fitTimeShort(set.doneAt):''}</span>
+                        </button>
+                      </FsSwipe>
                       {editing&&<div className="fs-edit">
                         <div className="fs-main">
                           {boxes(set)}
@@ -20282,18 +20356,20 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
               {todoRows.map(({set,si},i)=>{
                 const more=moreSet===set.id, pc=isCardio?paceOf(set):null;
                 return (
-                  <div key={set.id} className={`fs-row${i===0?' next':''}`} data-testid="set-todo">
+                  <FsSwipe key={set.id} id={set.id} openId={swipedSet} setOpenId={setSwipedSet} onDelete={()=>requestDeleteSet(dk,ex.id,set.id)}>
+                  <div className={`fs-row${i===0?' next':''}`} data-testid="set-todo">
                     <div className="fs-main">
                       <span className="fs-num">{si+1}</span>
                       {boxes(set)}
                       <span className="fs-space"/>
                       <button type="button" className="fs-more" aria-label="Note or delete" aria-expanded={more} data-testid="set-more" onClick={()=>setMoreSet(more?null:set.id)}>⋯</button>
-                      <button type="button" className="fs-check" aria-label="Mark set done" data-testid="set-check" onClick={()=>setSetDone(dk,ex.id,set,true)}>{i===0&&!isCardio?'Done':'✓'}</button>
+                      <button type="button" className="fs-check" aria-label="Mark set done" data-testid="set-check" onClick={()=>setSetDone(dk,ex.id,set,true)}>✓</button>
                     </div>
                     {pc&&<div className="fs-pace">{pc} min/mi</div>}
                     {(more||set.note)&&noteBox(set)}
                     {more&&<div className="fs-btns">{delBtn(set)}</div>}
                   </div>
+                  </FsSwipe>
                 );
               })}
             </>);
@@ -20490,7 +20566,7 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
               {exs.length===0&&<div style={{textAlign:'center',padding:'40px 20px',color:'var(--ink-faint)',fontSize:13,fontStyle:'italic'}}>No exercises logged.<br/><span style={{fontSize:11}}>Tap "+ Exercise" to start.</span></div>}
               {exs.map(ex=>renderExerciseBlock(dateKey,ex,true))}
               {coarse&&exs.length>0&&<button type="button" className="fp-toggle" data-testid="fit-numpad-toggle" onClick={()=>setPadOff(padOn)}>Number pad: {padOn?'on':'off'} · tap to turn {padOn?'off':'on'}</button>}
-              {numpad&&padOn&&<div aria-hidden="true" style={{height:430}}/>}
+              {numpad&&padOn&&<div aria-hidden="true" style={{height:480}}/>}
             </div>
           );
         })()}
@@ -20771,13 +20847,16 @@ function FitnessView({ fitnessLog, setFitnessLog, fitnessExercises, setFitnessEx
         const act = patch => { padPut(numpad, patch); setNumpad({ ...numpad, fresh: false }); };
         const chips = [];
         if (prevVal !== '' && prevVal !== val) chips.push({ key: 'same', label: `Same as last set (${prevVal})`, run: () => act(prevVal) });
-        if (f === 'weight') {
-          const step = d => act(String(Math.max(0, Math.round(((parseFloat(val) || 0) + d) * 100) / 100)));
-          chips.push({ key: 'm5', label: '−5', run: () => step(-5) }, { key: 'p5', label: '+5', run: () => step(5) });
-        }
+        const onStep = d => {
+          if (val === '' && d < 0) return;
+          let n = Math.max(0, Math.round(((parseFloat(val) || 0) + d) * 100) / 100);
+          n = Math.min(n, f === 'sec' ? 59 : f === 'min' ? 999 : 9999);
+          padPut(numpad, f === 'sec' ? String(n).padStart(2, '0') : String(n));
+          setNumpad({ ...numpad, fresh: true });   // typing after a step replaces the number
+        };
         const exName = (fitnessExercises.find(l => l.id === ex.exerciseId) || {}).name || 'Exercise';
         return <FitNumPad title={`${exName} · Set ${si + 1} · ${PAD_LABEL[f]}`} valueText={val} unit={PAD_UNIT[f]}
-          allowDot={f === 'weight' || f === 'dist'} chips={chips} onKey={padPress}
+          allowDot={f === 'weight' || f === 'dist'} step={PAD_STEP[f]} onStep={onStep} chips={chips} onKey={padPress}
           onDone={() => setNumpad(null)} onAddSet={() => addSetAndFocus(numpad.dk, ex)} onKeyboard={() => setPadOff(true)} />;
       })()}
       {showGoalManager&&<GoalManager goals={fitnessGoals} exercises={fitnessExercises} focusKey={goalFocus}
