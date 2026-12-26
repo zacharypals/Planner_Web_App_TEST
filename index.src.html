@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- LP Planner v5.117.0 -->
+<!-- LP Planner v5.117.1 -->
+<!-- v5.117.1 — Phone bottom bar: the "Week" tab is now labelled "Today". -->
 <!-- v5.117.0 — Fitness Day view: a set you check off shows as done and fades out (tap ✓ again to undo); open sets all have an empty ✓; + Set adds a blank set again. -->
 <!-- v5.116.1 — Fitness number pad: the box being typed in shows a blinking cursor; its number is shaded while the first key will replace it. -->
 <!-- v5.116.0 — Fitness Day view: unfinished sets show just a ✓; swipe a set left (touch) to reveal Delete; number pad has − / + beside the value and a bigger backspace. -->
@@ -16686,7 +16687,7 @@ function App() {
       )}
       <div className="nav-bar" style={{background: themedBg('--nav-bg', navColor)}}>
         <div className="hdr-color-area">
-          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.117.0</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
+          <span className="nav-brand">✦ LP Planner</span><span style={{fontSize:9,opacity:0.45,fontFamily:"'DM Mono',monospace",marginLeft:6,letterSpacing:'0.05em',alignSelf:'center'}}>v5.117.1</span>{APP_CONFIG.ENV_LABEL && <span style={{fontSize:9,fontWeight:700,letterSpacing:'0.08em',marginLeft:6,padding:'2px 6px',borderRadius:999,background:'rgba(255,255,255,0.2)',color:'#fff',alignSelf:'center'}}>{APP_CONFIG.ENV_LABEL}</span>}
           <ThemePicker theme={lightTheme} onChange={setLightTheme} />
         </div>
         <div className="nav-tabs">
@@ -16841,7 +16842,7 @@ function App() {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>Habits
         </button>
         <button className={`mobile-bottom-nav-btn ${page==='planner'||page==='upkeep'||page==='us'||(page==='checkin'&&checkinFrom!=='habit')?'active':''}`} onClick={()=>{setPage('planner');setMoreOpen(false);}}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7.5 4v17M12 4v17M16.5 4v17"/></svg>Week
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7.5 4v17M12 4v17M16.5 4v17"/></svg>Today
         </button>
         <button className={`mobile-bottom-nav-btn ${moreOpen||page==='monthly'||page==='pages'?'active':''}`} aria-expanded={moreOpen} onClick={()=>setMoreOpen(o=>!o)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>More
